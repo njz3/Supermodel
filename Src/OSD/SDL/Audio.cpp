@@ -159,12 +159,25 @@ void SetAudioType(Game::AudioTypes type)
 // of a game that plays on two of them), so the games could not reach a front-end's level. Past full scale, the mix clips
 static const char *s_masterVolumeKey = "MasterVolumeModel3";
 static float s_masterGain = 1.0f;
+// Model 3's two SCSPs play on the front and rear channels: a stereo (or mono) output averages them, and a game that
+// plays on one pair only (Scud Race in a race, ECA) came out at half its level. Measured in agent mode (SoundVolume and
+// MusicVolume 100, stereo), its in-game peaks were 10000-19500 of 32768: x 1.7 brings them near 90 %, as the other
+// platforms (whose boards play their stereo on both pairs). A 4-channel output keeps the pairs apart: no gain
+static float s_foldGain = 1.0f;
+// The games well below their platform's level once it is calibrated (same measure; their in-game peaks, then x this):
+// Sega Rally 2 51 %, Sega Rally Championship 70 %, Over Rev 53 % (its attract 65 %, hence less). Keisho's author
+// found Sega Rally about 3 x quieter than Daytona USA (Keisho: volume_srallyc = 280)
+static float s_gameGain = 1.0f;
 
-void SetAudioPlatform(Game::Platform platform)
+void SetAudioGame(const Game &game)
 {
+    Game::Platform platform = game.platform;
     s_masterVolumeKey = platform == Game::PLATFORM_MODEL1 ? "MasterVolumeModel1" :
                         platform == Game::PLATFORM_MODEL2 ? "MasterVolumeModel2" :
                         platform == Game::PLATFORM_SYSTEM32 ? "MasterVolumeSystem32" : "MasterVolumeModel3";
+    s_foldGain = platform == Game::PLATFORM_MODEL3 ? 1.7f : 1.0f;
+    const std::string &family = game.parent.empty() ? game.name : game.parent;
+    s_gameGain = family == "srally2" ? 1.6f : family == "srallyc" ? 1.25f : family == "overrev" ? 1.45f : 1.0f;
 }
 
 static INT16 MixINT16(float x, float y)
@@ -332,11 +345,13 @@ static void PlayCallback(void* data, Uint8* stream, int len)
 static void MixChannels(unsigned numSamples, const float* leftFrontBuffer, const float* rightFrontBuffer, const float* leftRearBuffer, const float* rightRearBuffer, void* dest, bool flipStereo)
 {
     INT16* p = (INT16*)dest;
-    // The balance and the platform's master volume
-    const float balanceFactorFrontLeft  = ::balanceFactorFrontLeft * s_masterGain;
-    const float balanceFactorFrontRight = ::balanceFactorFrontRight * s_masterGain;
-    const float balanceFactorRearLeft   = ::balanceFactorRearLeft * s_masterGain;
-    const float balanceFactorRearRight  = ::balanceFactorRearRight * s_masterGain;
+    // The balance, the platform's master volume, and when front and rear are folded together (stereo, mono) Model 3's
+    // level compensation (s_foldGain)
+    const float gain = s_masterGain * s_gameGain * (nbHostAudioChannels < 4 ? s_foldGain : 1.0f);
+    const float balanceFactorFrontLeft  = ::balanceFactorFrontLeft * gain;
+    const float balanceFactorFrontRight = ::balanceFactorFrontRight * gain;
+    const float balanceFactorRearLeft   = ::balanceFactorRearLeft * gain;
+    const float balanceFactorRearRight  = ::balanceFactorRearRight * gain;
 
     if (nbHostAudioChannels == 1) {
         for (unsigned i = 0; i < numSamples; i++) {

@@ -2125,11 +2125,21 @@ All settings are case sensitive.
     Description:    The volume of the whole mix of the Model 1, Model 2,
                     Model 3 or System 32 games (the platform of the game
                     running; Model 3's for the PRO-1000), after
-                    SoundVolume and MusicVolume.  Those stop at 200 %, and a
-                    stereo output averages the game's front and rear channels
-                    (half the level of a game that plays on two of them): this
-                    one lets the games reach a front-end's level.  Past full
-                    scale the sound clips, so raise it by ear.  Set in
+                    SoundVolume and MusicVolume, for fine-tuning: the
+                    platforms' levels are already matched in the code.  At
+                    SoundVolume and MusicVolume 100 and a stereo output, the
+                    games' in-game peaks are near 75-90 % of full scale on
+                    every platform (measured on Daytona USA, Virtua Racing,
+                    Sega Rally, Indy 500, Over Rev, Scud Race, Daytona USA 2,
+                    Sega Rally 2, ECA, Le Mans 24, Dirt Devils, Rad Rally):
+                    the boards that play on two channels only (Model 1's sound
+                    board, Model 2's single SCSP, System 32) play them on the
+                    rear ones too, which a stereo output averages with the
+                    front, and get a level of their own; Model 3's front and
+                    rear, averaged into a stereo output, are raised to match;
+                    Sega Rally 2, Sega Rally Championship and Over Rev, well
+                    below, have their own correction.  Raise SoundVolume or
+                    these only by ear: past full scale the sound clips.  Set in
                     [ Global ], or for one game in its section or its own
                     file, or in the settings menu's Sound page (the running
                     game's platform), where it changes at once.

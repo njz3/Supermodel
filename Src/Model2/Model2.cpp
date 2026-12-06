@@ -3626,6 +3626,10 @@ Result CModel2::Init(const Game &game, const ROMSet &rom_set)
     m_soundBoard = std::make_unique<CSoundBoard>(m_config);
     if (Result::OKAY != m_soundBoard->Init(m_soundProgram.data(), m_samples.data()))
       return Result::FAIL;
+    // Its level calibrated across the platforms (agent mode, SoundVolume 100, stereo): one SCSP, the front channels
+    // only, its in-game peaks 4000-7000 of 32768 (Sega Rally, Indy 500, Over Rev), halved by a stereo output's average
+    // of front and rear: the front on the rear too, and x 2.2, for peaks near 90 % as the other platforms
+    m_soundBoard->SetOutputLevel(2.2f, true);
     // A second sound board, the Model 1 one (Manx TT DX, MAME's manxttdx):
     // the UART's output goes to both, its replies come from the Model 1 board.
     // Its audio is mixed into the SCSP board's frame (one output): attached

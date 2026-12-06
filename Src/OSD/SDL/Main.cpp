@@ -1730,7 +1730,7 @@ int Supermodel(const Game &game, ROMSet *rom_set, IEmulator *Emu, CInputs *Input
 
   // Initialize audio system
   SetAudioType(game.audio);
-  SetAudioPlatform(game.platform);
+  SetAudioGame(game);
   if (Result::OKAY != OpenAudio(s_runtime_config))
     return 1;
 

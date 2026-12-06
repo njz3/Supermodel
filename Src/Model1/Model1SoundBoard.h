@@ -163,6 +163,11 @@ public:
 	void Write32(UINT32 addr, UINT32 data) override;
 
 private:
+	// The board's level calibrated across Supermodel's platforms (see Audio.cpp's SetAudioGame): with its stereo
+	// on all four channels, in-game peaks reach full scale at SoundVolume 100 (Daytona USA, Virtua Racing), brought
+	// to about 90 %, as the other platforms
+	static constexpr float kOutputGain = 0.9f;
+
 	// Native-rate sample buffer for one chip, resampled to 44.1 kHz per frame
 	struct Stream
 	{

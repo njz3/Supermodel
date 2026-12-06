@@ -1119,12 +1119,18 @@ void CSystem32::MixAudio()
 
   const bool emulateSound = m_config["EmulateSound"].ValueAsDefault<bool>(true);
   const float volume = float(std::clamp(m_config["SoundVolume"].ValueAsDefault<int>(100), 0, 200)) / 100.0f;
-  const float scale = emulateSound ? 32768.0f * volume : 0.0f;
+  // The level calibrated across Supermodel's platforms (agent mode, SoundVolume 100, stereo): MAME's gains put Rad
+  // Rally's in-game peaks near 11500 of 32768, halved by a stereo output's average of front and rear: the stereo on
+  // the rear channels too (below), and x 2.4, for peaks near 90 % as the other platforms
+  constexpr float kOutputGain = 2.4f;
+  const float scale = emulateSound ? 32768.0f * volume * kOutputGain : 0.0f;
   float peak[2] = {};
   for (int k = 0; k < numSamples; k++)
   {
     m_outL[k] *= scale;
     m_outR[k] *= scale;
+    m_outRL[k] = m_outL[k];
+    m_outRR[k] = m_outR[k];
     peak[0] = std::max(peak[0], std::fabs(m_outL[k]));
     peak[1] = std::max(peak[1], std::fabs(m_outR[k]));
   }

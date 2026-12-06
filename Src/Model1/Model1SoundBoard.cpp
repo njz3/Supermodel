@@ -627,18 +627,24 @@ void CModel1SoundBoard::RunFrameAudio(int numSamples)
 
 	const bool emulateSound = m_config["EmulateSound"].ValueAsDefault<bool>(true);
 	float soundVol = (float)(std::max)(0, (std::min)(200, m_config["SoundVolume"].ValueAsDefault<int>(100))) * (1.0f / 100.0f);
-	const float scale = emulateSound ? 32768.0f * soundVol : 0.0f;
+	const float scale = emulateSound ? 32768.0f * soundVol * kOutputGain : 0.0f;
 	for (int i = 0; i < numSamples; i++)
 	{
 		m_outL[i] *= scale;
 		m_outR[i] *= scale;
-		m_outRL[i] = 0.0f;
-		m_outRR[i] = 0.0f;
 	}
 
 	// DSB mixes itself in and applies its own (music) volume
 	if (m_dsb != nullptr)
 		m_dsb->RunFrame(m_outL.data(), m_outR.data(), numSamples);
+
+	// The board's stereo on the rear channels too: a stereo output averages front and rear, and the rear left silent
+	// halved this board's level (a 4-channel output plays it on all four speakers)
+	for (int i = 0; i < numSamples; i++)
+	{
+		m_outRL[i] = m_outL[i];
+		m_outRR[i] = m_outR[i];
+	}
 
 	// Debugging aid: peak output level once a second
 	if (getenv("SUPERMODEL_MODEL1_LOGIO"))

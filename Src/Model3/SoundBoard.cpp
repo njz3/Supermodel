@@ -332,6 +332,12 @@ int SCSP68KRunCallback(int numCycles)
  Sound Board Interface
 ******************************************************************************/
 
+void CSoundBoard::SetOutputLevel(float gain, bool frontToRear)
+{
+	m_outputGain = gain;
+	m_frontToRear = frontToRear;
+}
+
 void CSoundBoard::SetMIDIOutCallback(std::function<void(UINT8)> callback)
 {
 	m_midiOutCallback = std::move(callback);
@@ -417,6 +423,18 @@ bool CSoundBoard::RunFrame(void)
 			DSB->RunFrame(audioFL, audioFR, numSamples);
 		else
 			DSB->RunFrame(audioRL, audioRR, numSamples);
+	}
+
+	// The board's calibrated level (SetOutputLevel)
+	if (m_frontToRear || m_outputGain != 1.0f)
+	{
+		for (int i = 0; i < numSamples; i++)
+		{
+			audioFL[i] *= m_outputGain;
+			audioFR[i] *= m_outputGain;
+			audioRL[i] = m_frontToRear ? audioFL[i] : audioRL[i] * m_outputGain;
+			audioRR[i] = m_frontToRear ? audioFR[i] : audioRR[i] * m_outputGain;
+		}
 	}
 
 	// Output the audio buffers

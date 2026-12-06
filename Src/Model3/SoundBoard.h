@@ -94,6 +94,17 @@ public:
 	void SetMIDIOutCallback(std::function<void(UINT8)> callback);
 
 	/*
+	 * SetOutputLevel(gain, frontToRear):
+	 *
+	 * The board's level calibrated across Supermodel's platforms: the whole
+	 * output (SCSP and music boards) times gain, and with frontToRear the
+	 * front channels copied to the rear ones (Model 2's single SCSP: a stereo
+	 * output averages front and rear, and its silent rear halved the level).
+	 * Model 3 (two SCSPs, front and rear): 1, false, the default.
+	 */
+	void SetOutputLevel(float gain, bool frontToRear);
+
+	/*
 	 * SaveState(SaveState):
 	 *
 	 * Saves an image of the current device state.
@@ -218,6 +229,8 @@ private:
 
 	// The SCSP's MIDI output's receiver (none: discarded)
 	std::function<void(UINT8)> m_midiOutCallback;
+	float m_outputGain = 1.0f;          // SetOutputLevel
+	bool m_frontToRear = false;
 };
 
 
