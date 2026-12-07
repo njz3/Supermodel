@@ -739,7 +739,7 @@ void CDirectInputSystem::ActivateKeyboardsAndMice()
 		// Register for keyboard input
 		rid[0].usUsagePage = 0x01;
 		rid[0].usUsage = 0x06;
-		rid[0].dwFlags = (m_grabMouse ? RIDEV_CAPTUREMOUSE : RIDEV_INPUTSINK) | RIDEV_NOLEGACY;
+		rid[0].dwFlags = (m_grabMouse && !BackgroundKeyboard() ? RIDEV_CAPTUREMOUSE : RIDEV_INPUTSINK) | RIDEV_NOLEGACY;
 		rid[0].hwndTarget = m_hwnd;
 
 		// Register for mouse input
@@ -757,7 +757,8 @@ void CDirectInputSystem::ActivateKeyboardsAndMice()
 	if (m_di8Keyboard != NULL)
 	{
 		m_di8Keyboard->Unacquire();
-		m_di8Keyboard->SetCooperativeLevel(m_hwnd, (m_grabMouse ? DISCL_FOREGROUND : DISCL_BACKGROUND) | DISCL_NONEXCLUSIVE);
+		// BackgroundKeyboard: the keys read whichever window has the focus (a cabinet's Escape while its front-end keeps it)
+		m_di8Keyboard->SetCooperativeLevel(m_hwnd, (m_grabMouse && !BackgroundKeyboard() ? DISCL_FOREGROUND : DISCL_BACKGROUND) | DISCL_NONEXCLUSIVE);
 		m_di8Keyboard->Acquire();
 	}
 	if (m_di8Mouse != NULL)
@@ -2208,7 +2209,15 @@ void CDirectInputSystem::UngrabMouse()
 
 void CDirectInputSystem::ApplySettings()
 {
-	// BackgroundInput changed (in-game menu): the joysticks acquired again with it
+	// BackgroundInput or BackgroundKeyboard changed (in-game menu): the devices acquired again with them
 	if (m_activated)
+	{
+		ActivateKeyboardsAndMice();
 		ActivateJoysticks();
+	}
+}
+
+bool CDirectInputSystem::BackgroundKeyboard() const
+{
+	return m_config["BackgroundKeyboard"].ValueAsDefault<bool>(false);
 }

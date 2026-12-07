@@ -1775,6 +1775,14 @@ namespace GameMenu
     }
     Wrapped("While another window has the focus, the joysticks are still read and their force feedback played "
             "(input systems dinput, xinput and rawinput; with sdl and sdlgamepad they always are).");
+    bool backgroundKeyboard = config["BackgroundKeyboard"].ValueAsDefault<bool>(false);
+    if (ImGui::Checkbox("Read the keyboard in the background", &backgroundKeyboard))
+    {
+      config.Set("BackgroundKeyboard", backgroundKeyboard);
+      s_changes |= ChangeInputSystem;
+    }
+    Wrapped("While another window has the focus, the keys are still read, Escape included (input systems dinput and "
+            "rawinput; a cabinet whose front-end keeps the focus). They are read whatever window they are typed in.");
     ImGui::TextDisabled("Input system: %s (changed in the launcher, from the next start)", config["InputSystem"].ValueAsDefault<std::string>("").c_str());
 
     DrawMappingPage(config);

@@ -265,6 +265,9 @@ public:
 	void SetMouseVisibility(bool visible);
 
 	void ApplySettings();
+
+	// BackgroundKeyboard: the keyboard read while another window has the focus
+	bool BackgroundKeyboard() const;
 };
 
 #endif	// INCLUDED_DIRECTINPUTSYSTEM_H

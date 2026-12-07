@@ -1529,6 +1529,7 @@ static bool SaveMenuSettings(const std::string &game, bool forGame)
   values.push_back(boolean("ShowFrameRate"));
   values.push_back(boolean("HideCursor"));
   values.push_back(boolean("BackgroundInput"));
+  values.push_back(boolean("BackgroundKeyboard"));
   values.push_back(boolean("ForceFeedback"));
   values.push_back(boolean("SimulateDriveBoard"));
   values.push_back(number("PanelSpring"));
@@ -2650,6 +2651,9 @@ Util::Config::Node DefaultConfig()
   SetLabels("InputSystem", { "SDL (joystick)", "SDL (gamepad)", "DirectInput", "XInput", "Raw Input (multiple mice/keyboards)" });
   // DirectInput: read the joysticks, and play their force feedback, while the window is in the background (SDL always does)
   config.Set("BackgroundInput", false, "Core");
+  // DirectInput, Raw Input: read the keyboard too while another window has the focus (a cabinet's Escape behind its
+  // front-end)
+  config.Set("BackgroundKeyboard", false, "Core");
   // DirectInput ForceFeedback
   config.Set("DirectInputConstForceLeftMax", 100, "ForceFeedback", 0, 100);
   config.Set("DirectInputConstForceRightMax", 100, "ForceFeedback", 0, 100);
@@ -3059,6 +3063,8 @@ static void Help(void)
   printf("  -input-system=<s>       Input system [Default: %s]\n", defaultConfig["InputSystem"].ValueAs<std::string>().c_str());
   puts("  -background-input       Read joysticks in the background (DirectInput)");
   puts("  -no-background-input    Read joysticks only in the foreground [Default]");
+  puts("  -background-keyboard    Read the keyboard in the background (DirectInput, Raw Input)");
+  puts("  -no-background-keyboard Read the keyboard only in the foreground [Default]");
 #endif
   puts("  -print-inputs           Prints current input configuration");
   puts("");
@@ -3303,6 +3309,8 @@ static ParsedCommandLine ParseCommandLine(int argc, char **argv)
 #ifdef SUPERMODEL_WIN32
     { "-background-input",    { "BackgroundInput",  true } },
     { "-no-background-input", { "BackgroundInput",  false } },
+    { "-background-keyboard",    { "BackgroundKeyboard", true } },
+    { "-no-background-keyboard", { "BackgroundKeyboard", false } },
 #endif
     { "-dump-memory",         { "DumpMemory",       true } },
     { "-dump-textures",       { "DumpTextures",     true } },

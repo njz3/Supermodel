@@ -1834,9 +1834,23 @@ not.  All options are case sensitive.
                     (for example behind a cabinet's front-end, or when another
                     window takes the focus).  By default, DirectInput reads
                     them only while the window has the focus.  The keyboard
-                    and the mouse are not affected.  Applies to DirectInput
-                    only: SDL always reads joysticks in the background.
-                    Available only on Windows.
+                    and the mouse are not affected (see '-background-keyboard'
+                    for the keyboard).  Applies to DirectInput only: SDL
+                    always reads joysticks in the background.  Available only
+                    on Windows.
+
+    ----------------
+
+    Option:         -background-keyboard
+                    -no-background-keyboard
+
+    Description:    Keeps reading the keyboard, the emulator's keys (Escape)
+                    included, while the Supermodel window is in the background:
+                    a cabinet whose front-end keeps the focus after starting
+                    the game.  The keys are then read whatever window they are
+                    typed in.  By default, only while the window has the focus.
+                    Input systems dinput and rawinput; not sdl.  Same as the
+                    BackgroundKeyboard setting.  Available only on Windows.
 
     ----------------
 
@@ -2278,6 +2292,20 @@ All settings are case sensitive.
                     default behavior).  DirectInput only.  Equivalent to the
                     '-background-input' command line option.  Available only on
                     Windows.
+
+    ----------------
+
+    Name:           BackgroundKeyboard
+
+    Argument:       Boolean (false by default).
+
+    Description:    If true, the keyboard is read, Escape included, while the
+                    Supermodel window is in the background (whatever window
+                    the keys are typed in); if false, only while it has the
+                    focus.  Input systems dinput and rawinput.  Set in the
+                    settings menu's Controls page.  Equivalent to the
+                    '-background-keyboard' command line option.  Available
+                    only on Windows.
 
     ----------------
 
