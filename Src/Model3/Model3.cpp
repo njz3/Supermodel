@@ -1475,6 +1475,8 @@ void CModel3::Write8(UINT32 addr, UINT8 data)
         // each were lost and it had no sound (ECA lost the odd byte too). The
         // USART only times the IRQ.
         SoundBoard.WriteMIDIPort(data);
+        if (m_sr2Ffb)
+          m_sr2Ffb->MidiByte(data);   // the game's collision sounds, for the ENHANCED force feedback
 
         // TxRDY comes back when the byte moves to the transmit register, a
         // USART clock or so later (MAME's i8251, ported, does it at once): the
@@ -2047,6 +2049,8 @@ void CModel3::LoadState(CBlockFile *SaveState)
   ppc_load_state(SaveState);
   SoundBoard.LoadState(SaveState);
   DriveBoard->LoadState(SaveState);
+  if (m_sr2Ffb)
+    m_sr2Ffb->Reset();   // (the car's history from the state on)
   BillBoard->LoadState(SaveState);
   m_cryptoDevice.LoadState(SaveState);
   m_jtag.LoadState(SaveState);
@@ -2161,6 +2165,9 @@ void CModel3::RunFrame(void)
       bilBrdThreadDone = false;
     }
 
+    // The main board and the drive board have run their frames: Sega Rally 2's ENHANCED force feedback
+    RunEnhancedFfbFrame();
+
     // If multi-threading GPU, then sync GPUs last while PPC main board thread is waiting
     if (m_gpuMultiThreaded)
     {
@@ -2183,6 +2190,7 @@ void CModel3::RunFrame(void)
     RunSoundBoardFrame();
     if (DriveBoard->IsAttached())
       RunDriveBoardFrame();
+    RunEnhancedFfbFrame();
     if (BillBoard->IsAttached())
       RunBillBoardFrame();
     if (NetBoard->IsRunning())
@@ -2379,6 +2387,47 @@ bool CModel3::RunSoundBoardFrame(void)
   bool bufferFull = SoundBoard.RunFrame();
   timings.sndTicks = GetTicks() - start;
   return bufferFull;
+}
+
+/*
+ * Sega Rally 2's ENHANCED force feedback (Srally2Ffb.h, the FFBEnhanced setting): during a race, the wheel's force
+ * worked out from the player's car in the game's RAM, played instead of the drive board's effects
+ * (CWheelBoard::SetEnhancedForce). Run once a frame on the main thread, once the main board's and the drive board's
+ * frames are over (the main board idle, as at the port's vblank). The settings are read every frame: the in-game
+ * menu changes them as the game runs.
+ */
+void CModel3::RunEnhancedFfbFrame(void)
+{
+  if (!m_sr2Ffb || !DriveBoard->IsAttached() || DriveBoard->GetType() != Game::DRIVE_BOARD_WHEEL)
+    return;
+  CWheelBoard *wheelBoard = static_cast<CWheelBoard *>(DriveBoard);
+  FfbOut out;
+  bool on = false;
+  auto percent = [this](const char *key, unsigned fallback)
+  {
+    return float(std::min(m_config[key].ValueAsDefault<unsigned>(fallback), 100u)) / 100.0f;
+  };
+  if (m_config["FFBEnhanced"].ValueAsDefault<bool>(true) && Inputs && Inputs->steering)
+  {
+    FfbTuning t;
+    t.sat = percent("FFBEnhancedSelfAligning", 70);
+    t.road = percent("FFBEnhancedRoad", 50);
+    t.impacts = percent("FFBEnhancedImpacts", 70);
+    t.centre = percent("FFBEnhancedCentring", 25);
+    t.contact_delay = int(std::min(m_config["FFBEnhancedContactDelay"].ValueAsDefault<unsigned>(4), 15u));
+    t.plus = m_config["FFBEnhancedPlus"].ValueAsDefault<bool>(false);   // ENHANCED PLUS: its per-wheel parts too
+    t.plus_slope = percent("FFBEnhancedPlusSlope", 50);
+    t.plus_load = percent("FFBEnhancedPlusLoad", 50);
+    t.plus_kicks = percent("FFBEnhancedPlusKicks", 50);
+    unsigned gas = Inputs->accelerator ? std::min<unsigned>(Inputs->accelerator->value, 255) : 0;
+    unsigned brake = Inputs->brake ? std::min<unsigned>(Inputs->brake->value, 255) : 0;
+    on = m_sr2Ffb->Frame(*this, t, std::min<unsigned>(Inputs->steering->value, 255), gas, brake, out);
+  }
+  else
+    m_sr2Ffb->Reset();
+  // The damper as the port's (its SDL damper: a coefficient of 60 % of the setting), gone in the air with the front
+  // wheels' load (the wheel light as a feather)
+  wheelBoard->SetEnhancedForce(on, out.force, 0.6f * percent("FFBEnhancedDamper", 20) * (on ? out.load : 1.0f));
 }
 
 void CModel3::RunDriveBoardFrame(void)
@@ -3024,6 +3073,9 @@ Result CModel3::Init(const Game &game, const ROMSet &rom_set)
     m_forest->SetChampionship(m_config[CSrally2Forest::kChampionshipSetting].ValueAsDefault<bool>(false));
   }
 
+  // Sega Rally 2's ENHANCED force feedback (with its drive board: made once the board is, below)
+  m_sr2Ffb.reset();
+
   // Configure CPU and PCI bridge
   PPC_CONFIG  ppc_config;
   if (game.stepping == Game::Stepping::MODEL3_2_0 || game.stepping == Game::Stepping::MODEL3_2_1)
@@ -3188,6 +3240,8 @@ Result CModel3::Init(const Game &game, const ROMSet &rom_set)
   }
   if (BillBoard->IsAttached() && Outputs)
     BillBoard->AttachOutputs(Outputs);
+  if (DriveBoard->IsAttached() && DriveBoard->GetType() == Game::DRIVE_BOARD_WHEEL && CSrally2Ffb::Supports(m_game))
+    m_sr2Ffb = std::make_unique<CSrally2Ffb>();
 
   NetBoard->GetGame(m_game);
   if (Result::OKAY != NetBoard->Init(netRAM, netBuffer))

@@ -50,6 +50,7 @@
 #include "Graphics/SuperAA.h"
 #include "OSD/Thread.h"
 #include "Model3/Srally2Forest.h"
+#include "Model3/Srally2Ffb.h"
 #include "Model3/GamePatches.h"
 #include <memory>
 
@@ -239,6 +240,7 @@ private:
   void RunMainBoardFrame(void);                       // Runs PPC main board for a frame
   void SyncGPUs(void);                                // Sync's up GPUs in preparation for rendering - must be called when PPC is not running
   bool RunSoundBoardFrame(void);                      // Runs sound board for a frame
+  void RunEnhancedFfbFrame(void);                     // Sega Rally 2's ENHANCED force feedback, after the drive board's frame
   void RunDriveBoardFrame(void);                      // Runs drive board for a frame
   void RunBillBoardFrame(void);                       // Runs billboard for a frame
   void RunNetBoardFrame(void);                        // Runs net board for a frame
@@ -361,6 +363,7 @@ private:
   CTileGen    TileGen;        // Sega 2D tile generator
   CReal3D     GPU;            // Real3D graphics hardware
   std::unique_ptr<CSrally2Forest> m_forest;  // Sega Rally 2's FOREST course (a game patch), if srally2
+  std::unique_ptr<CSrally2Ffb> m_sr2Ffb;     // Sega Rally 2's ENHANCED force feedback (FFBEnhanced), if srally2 with its drive board
   CSoundBoard SoundBoard;     // Sound board
   CDSB        *DSB;           // Digital Sound Board (type determined dynamically at load time)
   CDriveBoard *DriveBoard;    // Drive board

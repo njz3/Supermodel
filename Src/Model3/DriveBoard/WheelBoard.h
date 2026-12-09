@@ -177,6 +177,17 @@ public:
   void ResendForceFeedback(void);
 
   /*
+   * SetEnhancedForce(on, force, damper):
+   *
+   * Sega Rally 2's ENHANCED force feedback (Srally2Ffb.h), once a frame after
+   * the board's own (CModel3::RunFrame). on: the model drives the wheel (a
+   * race): force -1..1 (+ pushes the wheel to the right) and damper 0..1 are
+   * played instead of the board's effects, which are kept and played again
+   * when on goes false (the race over).
+   */
+  void SetEnhancedForce(bool on, float force, float damper);
+
+  /*
    * SimulateWithoutROM(crc):
    *
    * The board's program is known (its CRC32) but its ROM is missing: it is
@@ -242,6 +253,13 @@ private:
   UINT8 m_lastFriction;   // Last friction command sent
   UINT8 m_lastVibrate;    // Last vibrate command sent
   UINT8 m_lastDamper;     // Last damper command sent
+  // (while m_enhanced, the m_last... are what the board asks, not sent: played when it ends)
+
+  // SetEnhancedForce: the ENHANCED model drives the wheel, and what it last sent (NAN, -1: nothing yet)
+  bool m_enhanced;
+  float m_enhancedForce;
+  int m_enhancedDamper;
+  void SendEffect(EForceFeedback id, float force);
 
   // EPR-18261 simulated (SimulateDriveBoard): its program's logic, once a frame instead of its Z80
   struct IndyBoard

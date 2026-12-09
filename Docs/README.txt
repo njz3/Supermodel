@@ -2227,6 +2227,82 @@ All settings are case sensitive.
 
     ----------------
 
+    Name:           FFBEnhanced
+
+    Argument:       Boolean (true by default).  Command line: -ffb-enhanced,
+                    -no-ffb-enhanced.
+
+    Description:    Sega Rally 2 (srally2) only: the ENHANCED force feedback
+                    of the native PC port (snicolast/SegaRally2Native, FFB
+                    MODE ENHANCED).  During a race, the wheel's force is
+                    worked out from the player's car in the game's RAM:
+                    self-aligning torque from the front tyres' slip angle,
+                    the surfaces (gravel and sand rougher than asphalt, snow
+                    and ice lighter), bumps, the front wheels locking or
+                    spinning, hits on walls and the scenery (when the game
+                    plays its collision sound, or pushes the car off a wall:
+                    scrapes, taps and the tail clipping a wall included) and
+                    on other cars, landings,
+                    a low speed centring, and the wheel's own damper.  The
+                    drive board still runs; its effects are played again when
+                    the race is over, and outside the races.  false: the
+                    drive board's own force, as before.  Set in the settings
+                    menu's Force feedback page; applied at once.
+
+    ----------------
+
+    Name:           FFBEnhancedPlus
+
+    Argument:       Boolean (false by default).  Command line:
+                    -ffb-enhanced-plus, -no-ffb-enhanced-plus.
+
+    Description:    Sega Rally 2 only, with FFBEnhanced on: ENHANCED PLUS,
+                    ENHANCED and its per-wheel parts, from each wheel's
+                    suspension and the ground's height under it in the
+                    game's RAM: the pull of a side slope (the wheel drifts
+                    to the low side), the steering heavier into a dip or a
+                    compression and lighter over a crest, and a bump under
+                    one front wheel kicking the wheel to its side.  On a
+                    landing, a front wheel down first kicks the wheel to its
+                    side, and a nose-first landing thumps harder (with
+                    Impacts).  false: ENHANCED as it is.  Strengths:
+                    FFBEnhancedPlusSlope, FFBEnhancedPlusLoad and
+                    FFBEnhancedPlusKicks, percent, 50 by default (the side
+                    slope, the load, the kicks under one wheel); "PLUS:"
+                    sliders in the menu.  The
+                    game simulates no drivetrain (its four wheel speeds are
+                    one) and moves no weight under braking, so there is
+                    nothing of either.  Applied at once.
+
+    ----------------
+
+    Name:           FFBEnhancedSelfAligning, FFBEnhancedRoad,
+                    FFBEnhancedImpacts, FFBEnhancedDamper,
+                    FFBEnhancedCentring, FFBEnhancedContactDelay
+
+    Argument:       Integers: percent (70, 50, 70, 20 and 25 by default),
+                    and frames, 0 to 15 (4 by default) for the delay.
+
+    Description:    FFBEnhanced's strengths, as the port's wheel.ini has them
+                    (ffb_sat, ffb_road, ffb_impacts, ffb_damper, ffb_spring
+                    and ffb_contact_delay): the self-aligning torque (and the
+                    weight of the bend), the surfaces and bumps, the hits and
+                    landings, the wheel's damper effect while ENHANCED drives
+                    it, the centring at low speed, and the frames a hit by
+                    another car waits to fall with the picture ("Car hit
+                    timing" in the menu: not a detection, car hits come
+                    from the game's own collision push; counted from the old
+                    collision sound, a frame after contact, so 0 is felt 1
+                    frame after contact; wall hits are never delayed).  In the air, the wheel goes light: the
+                    surfaces, bumps, centring and damper fade with the front
+                    wheels' load, as the self-aligning torque does; the
+                    landing's thump and the hits stay.
+                    ForceFeedbackGain and the limits per effect apply after
+                    them.  SR2_FFB_LOG=1 (environment) prints the force's
+                    parts every frame of a race.
+
+    ----------------
+
     Name:           ForceFeedbackDevice
 
     Argument:       String: a joystick's name, as the input system gives it

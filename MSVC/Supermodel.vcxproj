@@ -417,6 +417,7 @@ xcopy /D /Y "$(ProjectDir)..\Assets\*" "$(TargetDir)Assets"</Command>
     <ClCompile Include="..\Src\Model3\NetBoardLink.cpp" />
     <ClCompile Include="..\Src\Model3\SimNetBoard.cpp" />
     <ClCompile Include="..\Src\Model3\Srally2Forest.cpp" />
+    <ClCompile Include="..\Src\Model3\Srally2Ffb.cpp" />
     <ClCompile Include="..\Src\Network\NetServer.cpp" />
     <ClCompile Include="..\Src\Network\TCPConnection.cpp" />
     <ClCompile Include="..\Src\OSD\ConsoleInput.cpp" />
@@ -655,6 +656,7 @@ xcopy /D /Y "$(ProjectDir)..\Assets\*" "$(TargetDir)Assets"</Command>
     <ClInclude Include="..\Src\Model3\GamePatches.h" />
     <ClInclude Include="..\Src\Model3\SimNetBoard.h" />
     <ClInclude Include="..\Src\Model3\Srally2Forest.h" />
+    <ClInclude Include="..\Src\Model3\Srally2Ffb.h" />
     <ClInclude Include="..\Src\Model3\Srally2ForestPhoto.h" />
     <ClInclude Include="..\Src\Network\NetProtocol.h" />
     <ClInclude Include="..\Src\Network\NetServer.h" />

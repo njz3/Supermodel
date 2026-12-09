@@ -542,6 +542,7 @@ namespace GameMenu
   }
 
   static void DrawDisplayPage(Util::Config::Node &config);
+  static void DrawEnhancedForceFeedback(Util::Config::Node &config);
 
   // --- What the game sends on the outputs (CModel3::WriteInputs, CBillBoard, CNetOutputs), as linuxloader shows it
 
@@ -1909,6 +1910,41 @@ namespace GameMenu
     Wrapped("Daytona USA, Sega Rally and Virtua Racing only: their panels have a light centring spring, which their "
             "drive boards make up for. In percent of Sega Rally's strongest torque.");
     DrawDIPSwitches(config);
+    DrawEnhancedForceFeedback(config);
+  }
+
+  // Sega Rally 2's ENHANCED force feedback (Model3/Srally2Ffb.h): read every frame, so applied at once
+  static void DrawEnhancedForceFeedback(Util::Config::Node &config)
+  {
+    if (s_game.name != "srally2")
+      return;
+    Header("Sega Rally 2: ENHANCED");
+    SettingCheck(config, "FFBEnhanced", "ENHANCED force feedback", true);
+    Wrapped("During a race, the wheel's force worked out from the car (as the native PC port's FFB MODE ENHANCED): "
+            "self-aligning torque, the surfaces and bumps, hits on walls and cars, landings. Off: the drive board's "
+            "own force, as the game sends it. Outside the races, the drive board's always.");
+    ImGui::BeginDisabled(!config["FFBEnhanced"].ValueAsDefault<bool>(true));
+    SettingCheck(config, "FFBEnhancedPlus", "ENHANCED PLUS", false);
+    Wrapped("ENHANCED and, from each wheel's suspension and the ground under it: the pull of a side slope, the "
+            "steering heavier into a dip and lighter over a crest, and a bump under one front wheel kicking the "
+            "wheel to its side, and on a landing, the first wheels down. Off: ENHANCED as it is.");
+    ImGui::BeginDisabled(!config["FFBEnhancedPlus"].ValueAsDefault<bool>(false));
+    SettingSlider(config, "FFBEnhancedPlusSlope", "PLUS: side slope", 50, 0, 100, "%d %%");
+    SettingSlider(config, "FFBEnhancedPlusLoad", "PLUS: load", 50, 0, 100, "%d %%");
+    SettingSlider(config, "FFBEnhancedPlusKicks", "PLUS: kicks", 50, 0, 100, "%d %%");
+    ImGui::EndDisabled();
+    SettingSlider(config, "FFBEnhancedSelfAligning", "Self aligning", 70, 0, 100, "%d %%");
+    SettingSlider(config, "FFBEnhancedRoad", "Road feel", 50, 0, 100, "%d %%");
+    SettingSlider(config, "FFBEnhancedImpacts", "Impacts", 70, 0, 100, "%d %%");
+    SettingSlider(config, "FFBEnhancedDamper", "Damper", 20, 0, 100, "%d %%");
+    SettingSlider(config, "FFBEnhancedCentring", "Low speed centring", 25, 0, 100, "%d %%");
+    SettingSlider(config, "FFBEnhancedContactDelay", "Car hit timing", 4, 0, 15, "%d frames late");
+    ImGui::EndDisabled();
+    Wrapped("Applied at once. Damper: the wheel's own damper effect while ENHANCED drives it (none in the air). "
+            "Car hit timing: not a detection (car hits come from the game's own collision push, wall hits from its "
+            "collision sound), only how many frames a hit by another car waits before it is felt, to line up with "
+            "the picture. Counted from the old collision sound, which came a frame after contact: 0 is felt 1 frame "
+            "after contact, 4 is 5. Wall hits are never delayed.");
   }
 
   static void DrawSoundPage(Util::Config::Node &config)

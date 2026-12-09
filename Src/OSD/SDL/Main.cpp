@@ -1532,6 +1532,12 @@ static bool SaveMenuSettings(const std::string &game, bool forGame)
   values.push_back(boolean("ForceFeedback"));
   values.push_back(boolean("SimulateDriveBoard"));
   values.push_back(number("PanelSpring"));
+  values.push_back(boolean("FFBEnhanced"));
+  values.push_back(boolean("FFBEnhancedPlus"));
+  for (const char *key : { "FFBEnhancedSelfAligning", "FFBEnhancedRoad", "FFBEnhancedImpacts", "FFBEnhancedDamper",
+                           "FFBEnhancedCentring", "FFBEnhancedContactDelay", "FFBEnhancedPlusSlope", "FFBEnhancedPlusLoad",
+                           "FFBEnhancedPlusKicks" })
+    values.push_back(number(key));
   // The Sound, Emulation and network pages'
   auto text = [](const char *key) { return std::make_pair(std::string(key), s_runtime_config[key].ValueAs<std::string>()); };
   for (const char *key : { "SoundVolume", "MusicVolume", "MasterVolumeModel1", "MasterVolumeModel2", "MasterVolumeModel3", "MasterVolumeSystem32",
@@ -1775,7 +1781,8 @@ int Supermodel(const Game &game, ROMSet *rom_set, IEmulator *Emu, CInputs *Input
 
   // The racing games' telemetry (TelemetryPort, TelemetryForza; the agent's tel command)
   Telemetry::Service().Init(s_runtime_config, Emu, Agent::Enabled());
-  uint64_t telemetryFrame = 0;
+  uint64_t telemetryFrame;   // (assigned apart: the gotos to QuitError above may not cross an initialization, clang and gcc)
+  telemetryFrame = 0;
 
 #ifdef SUPERMODEL_DEBUGGER
   // If debugger was supplied, set it as logger and attach it to system
@@ -2585,6 +2592,20 @@ Util::Config::Node DefaultConfig()
   // ECA (Sega Rally 2's drive board program): a centring spring under its torque, in % (0 none; WheelBoard.cpp), set
   // in ECA's section by its Game page
   config.Set("EcaSpring", 30u, "ForceFeedback", 0u, 100u);
+  // Sega Rally 2's ENHANCED force feedback (Model3/Srally2Ffb.h, the native PC port's FFB MODE ENHANCED): during a
+  // race, the wheel's force worked out from the car instead of the drive board's; its strengths in %, the wheel's
+  // damper meanwhile, the low speed centring, and the frames a car-to-car hit waits to fall with the picture
+  config.Set("FFBEnhanced", true, "ForceFeedback");
+  config.Set("FFBEnhancedPlus", false, "ForceFeedback");
+  config.Set("FFBEnhancedPlusSlope", 50u, "ForceFeedback", 0u, 100u);
+  config.Set("FFBEnhancedPlusLoad", 50u, "ForceFeedback", 0u, 100u);
+  config.Set("FFBEnhancedPlusKicks", 50u, "ForceFeedback", 0u, 100u);
+  config.Set("FFBEnhancedSelfAligning", 70u, "ForceFeedback", 0u, 100u);
+  config.Set("FFBEnhancedRoad", 50u, "ForceFeedback", 0u, 100u);
+  config.Set("FFBEnhancedImpacts", 70u, "ForceFeedback", 0u, 100u);
+  config.Set("FFBEnhancedDamper", 20u, "ForceFeedback", 0u, 100u);
+  config.Set("FFBEnhancedCentring", 25u, "ForceFeedback", 0u, 100u);
+  config.Set("FFBEnhancedContactDelay", 4u, "ForceFeedback", 0u, 15u);
   // The drive board's DIP switches, per game (the in-game menu's Force Feedback page): switches 1 to 8, '1' ON, '0' OFF;
   // empty, the board's own (CDriveBoard::DIPSetting)
   config.Set<std::string>("DriveBoardDIP1", "", "ForceFeedback", "", "");
@@ -3300,6 +3321,10 @@ static ParsedCommandLine ParseCommandLine(int argc, char **argv)
     { "-force-feedback",      { "ForceFeedback",    true } },
     { "-simulate-driveboard", { "SimulateDriveBoard", true } },
     { "-emulate-driveboard",  { "SimulateDriveBoard", false } },
+    { "-ffb-enhanced",        { "FFBEnhanced",      true } },
+    { "-no-ffb-enhanced",     { "FFBEnhanced",      false } },
+    { "-ffb-enhanced-plus",   { "FFBEnhancedPlus",  true } },
+    { "-no-ffb-enhanced-plus", { "FFBEnhancedPlus", false } },
 #ifdef SUPERMODEL_WIN32
     { "-background-input",    { "BackgroundInput",  true } },
     { "-no-background-input", { "BackgroundInput",  false } },
