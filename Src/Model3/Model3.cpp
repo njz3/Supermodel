@@ -2407,7 +2407,7 @@ void CModel3::RunEnhancedFfbFrame(void)
   {
     return float(std::min(m_config[key].ValueAsDefault<unsigned>(fallback), 100u)) / 100.0f;
   };
-  if (m_config["FFBEnhanced"].ValueAsDefault<bool>(true) && Inputs && Inputs->steering)
+  if (m_config["FFBEnhanced"].ValueAsDefault<bool>(false) && Inputs && Inputs->steering)
   {
     FfbTuning t;
     t.sat = percent("FFBEnhancedSelfAligning", 70);

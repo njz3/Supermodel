@@ -1927,11 +1927,11 @@ namespace GameMenu
     if (s_game.name != "srally2")
       return;
     Header("Sega Rally 2: ENHANCED");
-    SettingCheck(config, "FFBEnhanced", "ENHANCED force feedback", true);
+    SettingCheck(config, "FFBEnhanced", "ENHANCED force feedback", false);
     Wrapped("During a race, the wheel's force worked out from the car (as the native PC port's FFB MODE ENHANCED): "
             "self-aligning torque, the surfaces and bumps, hits on walls and cars, landings. Off: the drive board's "
             "own force, as the game sends it. Outside the races, the drive board's always.");
-    ImGui::BeginDisabled(!config["FFBEnhanced"].ValueAsDefault<bool>(true));
+    ImGui::BeginDisabled(!config["FFBEnhanced"].ValueAsDefault<bool>(false));
     SettingCheck(config, "FFBEnhancedPlus", "ENHANCED PLUS", false);
     Wrapped("ENHANCED and, from each wheel's suspension and the ground under it: the pull of a side slope, the "
             "steering heavier into a dip and lighter over a crest, and a bump under one front wheel kicking the "

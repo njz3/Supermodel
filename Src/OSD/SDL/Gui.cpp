@@ -518,7 +518,7 @@ static bool SettingInactive(Util::Config::Node& config, const std::string& key)
     if (key.rfind("FFBEnhancedPlus", 0) == 0 && key != "FFBEnhancedPlus" && !ShownBool(config, "FFBEnhancedPlus", false)) {
         return true;
     }
-    return key.rfind("FFBEnhanced", 0) == 0 && key != "FFBEnhanced" && !ShownBool(config, "FFBEnhanced", true);
+    return key.rfind("FFBEnhanced", 0) == 0 && key != "FFBEnhanced" && !ShownBool(config, "FFBEnhanced", false);
 }
 
 static void CreateControls(Util::Config::Node& config, const std::string& group)

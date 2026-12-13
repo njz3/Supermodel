@@ -2253,7 +2253,7 @@ All settings are case sensitive.
 
     Name:           FFBEnhanced
 
-    Argument:       Boolean (true by default).  Command line: -ffb-enhanced,
+    Argument:       Boolean (false by default).  Command line: -ffb-enhanced,
                     -no-ffb-enhanced.
 
     Description:    Sega Rally 2 (srally2) only: the ENHANCED force feedback

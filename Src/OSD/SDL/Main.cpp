@@ -2596,7 +2596,7 @@ Util::Config::Node DefaultConfig()
   // Sega Rally 2's ENHANCED force feedback (Model3/Srally2Ffb.h, the native PC port's FFB MODE ENHANCED): during a
   // race, the wheel's force worked out from the car instead of the drive board's; its strengths in %, the wheel's
   // damper meanwhile, the low speed centring, and the frames a car-to-car hit waits to fall with the picture
-  config.Set("FFBEnhanced", true, "ForceFeedback");
+  config.Set("FFBEnhanced", false, "ForceFeedback");
   config.Set("FFBEnhancedPlus", false, "ForceFeedback");
   config.Set("FFBEnhancedPlusSlope", 50u, "ForceFeedback", 0u, 100u);
   config.Set("FFBEnhancedPlusLoad", 50u, "ForceFeedback", 0u, 100u);
