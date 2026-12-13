@@ -89,14 +89,14 @@ private:
   uint16_t VRAM(unsigned byteOffset) const { return m_mem.videoRAM[(byteOffset >> 1) & 0xFFFF]; }
 
   // Tilemap generator, one line of each layer (palette index, 0 = transparent;
-  // the NBGs' pen 0 pixels inside the clip windows also go to pen0, the tile
-  // colour << 4, else NO_PEN0)
-  static constexpr uint16_t NO_PEN0 = 0xFFFF;
+  // an opaque pen 0 of an NBG is its palette index with OPAQUE_PEN0 set)
+  static constexpr uint16_t OPAQUE_PEN0 = 0x8000;
   void ClipLine(int y, int width, bool enable, bool clipout, int clipmask, bool *draw) const;
-  uint16_t TilePixel(unsigned page, unsigned bank, int x, int y) const;
+  uint16_t TilePixel(unsigned page, unsigned bank, int x, int y, bool *bit13 = nullptr) const;
   void GetPages(int bgnum, uint8_t tilebankExternal, unsigned pages[4], unsigned &bank) const;
-  void DrawZoomLine(int bgnum, int y, int width, uint8_t tilebankExternal, uint16_t *dst, uint16_t *pen0);
-  void DrawRowscrollLine(int bgnum, int y, int width, uint8_t tilebankExternal, uint16_t *dst, uint16_t *pen0);
+  void DrawZoomLine(int bgnum, int y, int width, uint8_t tilebankExternal, uint16_t *dst);
+  void DrawRowscrollLine(int bgnum, int y, int width, uint8_t tilebankExternal, uint16_t *dst);
+  uint16_t NBGPixel(int bgnum, uint16_t pix, bool bit13) const;
   void DrawTextLine(int y, int width, uint16_t *dst) const;
   void DrawBitmapLine(int y, int width, uint16_t *dst) const;
   uint16_t BackgroundColor(int y) const;
@@ -116,6 +116,7 @@ private:
     uint8_t  effpri;        // effective priority = (priority << 3) | layer priority
     uint8_t  mixshift;      // shift from the control register
     uint8_t  coloroffs;     // colour offset index
+    uint8_t  sprabove;      // a layer: 1 = it blends with the sprites above it of the priorities in sprblendmask (SpriteAbove); the sprites: their priority
   };
   struct Mixer
   {
@@ -124,11 +125,11 @@ private:
     int groupShift, groupMask, shadowMask, pixMask, shadow;
     int rgboffs[3][3];
     int blendfactor;
+    bool penPriority;           // a layer's pens 8-F beat sprites of its priority (MixLine)
   };
   void ComputeMixer(uint8_t enablemask, Mixer &m) const;
   uint16_t LayerColor(const MixerLayer &l, int pix) const;
-  void OpaquePens(int width, const uint16_t *const pen0[4], const Mixer &m, uint16_t r8E, uint16_t *const layers[NUM_LAYERS], uint16_t *under) const;
-  void MixLine(int y, int width, const uint16_t *const layers[NUM_LAYERS], const uint16_t *under, const Mixer &m, uint32_t *dest) const;
+  void MixLine(int y, int width, const uint16_t *const layers[NUM_LAYERS], const Mixer &m, uint32_t *dest) const;
 
   int Screens() const { return m_mem.multi32 ? 2 : 1; }
 
@@ -136,6 +137,7 @@ private:
   int m_width = 320;              // the visible width of the frame being drawn
   int m_screen = 0;               // the screen being drawn (its mixer, palette and sprites)
   std::vector<uint16_t> m_sprites[2][2];  // per screen, MAX_WIDTH x HEIGHT each, 0xFFFF = transparent
+  std::vector<uint8_t>  m_spriteBlend[2][2];  // per pixel of m_sprites: 1 = drawn by a sprite with palette bit 15 clear (SpriteAbove)
   int m_front = 0;                // the visible sprite buffer (of both screens)
 
   // recorded sprite commands (System32GPUFrame), per screen, since its last frame

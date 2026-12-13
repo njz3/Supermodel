@@ -82,6 +82,9 @@ void CSystem32Video::Reset()
   for (auto &screen : m_sprites)
     for (auto &b : screen)
       b.assign(size_t(MAX_WIDTH) * HEIGHT, 0);
+  for (auto &screen : m_spriteBlend)
+    for (auto &b : screen)
+      b.assign(size_t(MAX_WIDTH) * HEIGHT, 0);
   m_front = 0;
   m_list = SpriteList();
   m_resync[0] = m_resync[1] = true;
@@ -173,12 +176,15 @@ void CSystem32Video::TilemapFlips(int bgnum, bool &flipx, bool &flipy) const
   flipy = (layerFlip && !prohibitFlipY) ? !globalFlip : globalFlip;
 }
 
-// A pixel of a tilemap page (32x16 tiles of 16x16, 512x256 pixels)
-uint16_t CSystem32Video::TilePixel(unsigned page, unsigned bank, int x, int y) const
+// A pixel of a tilemap page (32x16 tiles of 16x16, 512x256 pixels); bit13 (if
+// given) receives bit 13 of the tile's name word (see NBGPixel)
+uint16_t CSystem32Video::TilePixel(unsigned page, unsigned bank, int x, int y, bool *bit13) const
 {
   x &= 0x1FF;
   y &= 0xFF;
   const uint16_t data = m_mem.videoRAM[((page & 0x7F) << 9) | ((y >> 4) << 5) | (x >> 4)];
+  if (bit13)
+    *bit13 = BIT(data, 13);
   const unsigned code = (bank << 13) | (data & 0x1FFF);
   int px = x & 15, py = y & 15;
   if (BIT(data, 14))
@@ -208,8 +214,38 @@ void CSystem32Video::GetPages(int bgnum, uint8_t tilebankExternal, unsigned page
   pages[3] = (b >> 8) & 0x7F;
 }
 
+// Opaque NBG layers (1FF8E bits 8-11, NBG0-3; MAME doesn't draw them). Pen 0
+// of a tile with bit 13 of its name word set is an ordinary pixel, palette
+// entry 0 of the tile's colour, at its layer's priority (as the MiSTer core,
+// and mahoneyt944's mame2003-plus). Pen 0 of the other tiles stays transparent.
+//  - Rad Mobile, raining (Round 4 and 7): the windscreen's wiper sweep. The
+//    PCB shows the scenery hazy through it, the opaque pen 0 blending with
+//    the layers below, not the clear scenery of a pen 0 that only replaced
+//    the background colour.
+//  - Rad Rally's course select sets $200: NBG1's pen 0 fills holes in the
+//    pictures and hides NBG3's message (below the scrolling one) in the night
+//    picture's sky. It sets $800 while driving (the mirror).
+//  - Title Fight sets $C00: its stats screen's black background is value 0
+//    pixels (colour 0, pen 0).
+//  - Dark Edge sets $800, but the sky of its snowy night stage (NBG3 pen 0,
+//    dark grey) has no tiles with bit 13: the PCB shows the light background
+//    there, around the skyline and the airship.
+//  - SegaSonic's how to play screen sets $A00: the PCB shows the background
+//    in the top left, where NBG1 is pen 0 (palette entry 0 is orange) in tiles
+//    without bit 13. Its island map sets $B00: where NBG0 and NBG1 are both pen
+//    0 the PCB shows the (brown) background, not specks of NBG1's debug green;
+//    no tile of either has bit 13.
+//  - Dragon Ball Z sets $400/$C00, and Hard Dunk $F00 (its title text boxes
+//    are NBG0-1 pen 0).
+uint16_t CSystem32Video::NBGPixel(int bgnum, uint16_t pix, bool bit13) const
+{
+  if (pix & 0x0F)
+    return pix;
+  return (bit13 && BIT(VRAM(0x1FF8E), 8 + bgnum)) ? uint16_t(pix | OPAQUE_PEN0) : 0;
+}
+
 // NBG0/1: zoom (MAME's update_tilemap_zoom), source coordinates in 12.20
-void CSystem32Video::DrawZoomLine(int bgnum, int y, int width, uint8_t tilebankExternal, uint16_t *dst, uint16_t *pen0)
+void CSystem32Video::DrawZoomLine(int bgnum, int y, int width, uint8_t tilebankExternal, uint16_t *dst)
 {
   const uint16_t *vram = m_mem.videoRAM;
   unsigned pages[4], bank;
@@ -255,18 +291,17 @@ void CSystem32Video::DrawZoomLine(int bgnum, int y, int width, uint8_t tilebankE
     if (!draw[x])
     {
       dst[x] = 0;
-      pen0[x] = NO_PEN0;
       continue;
     }
     const int col = (srcx >> 20) & 0x3FF;
-    const uint16_t pix = TilePixel(rowPages[(col >> 9) & 1], bank, col, row);
-    dst[x] = (pix & 0x0F) ? pix : 0;
-    pen0[x] = (pix & 0x0F) ? NO_PEN0 : pix;
+    bool bit13 = false;
+    const uint16_t pix = TilePixel(rowPages[(col >> 9) & 1], bank, col, row, &bit13);
+    dst[x] = NBGPixel(bgnum, pix, bit13);
   }
 }
 
 // NBG2/3: row scroll and row select (MAME's update_tilemap_rowscroll)
-void CSystem32Video::DrawRowscrollLine(int bgnum, int y, int width, uint8_t tilebankExternal, uint16_t *dst, uint16_t *pen0)
+void CSystem32Video::DrawRowscrollLine(int bgnum, int y, int width, uint8_t tilebankExternal, uint16_t *dst)
 {
   const uint16_t *vram = m_mem.videoRAM;
   unsigned pages[4], bank;
@@ -301,12 +336,11 @@ void CSystem32Video::DrawRowscrollLine(int bgnum, int y, int width, uint8_t tile
     if (!draw[x])
     {
       dst[x] = 0;
-      pen0[x] = NO_PEN0;
       continue;
     }
-    const uint16_t pix = TilePixel(rowPages[(srcx >> 9) & 1], bank, srcx, srcy);
-    dst[x] = (pix & 0x0F) ? pix : 0;
-    pen0[x] = (pix & 0x0F) ? NO_PEN0 : pix;
+    bool bit13 = false;
+    const uint16_t pix = TilePixel(rowPages[(srcx >> 9) & 1], bank, srcx, srcy, &bit13);
+    dst[x] = NBGPixel(bgnum, pix, bit13);
   }
 }
 
@@ -395,6 +429,7 @@ void CSystem32Video::EraseSpriteBuffer()
   for (int s = 0; s < Screens(); s++)
   {
     std::fill(m_sprites[s][m_front].begin(), m_sprites[s][m_front].end(), 0xFFFF);
+    std::fill(m_spriteBlend[s][m_front].begin(), m_spriteBlend[s][m_front].end(), 0);
     if (m_record)
       m_ops[s].push_back({ System32GPUFrame::SpriteOp::ERASE });
   }
@@ -503,6 +538,7 @@ int CSystem32Video::DrawOneSprite(const uint16_t *data, int xoffs, int yoffs, in
   const int screen = (m_mem.multi32 && BIT(data[3], 11)) ? 1 : 0;   // the Multi 32's second screen
   const uint16_t *mixer = m_mem.mixerControl[screen];
   uint16_t *bitmap = m_sprites[screen][m_front ^ 1].data();
+  uint8_t *blendmap = m_spriteBlend[screen][m_front ^ 1].data();
   const unsigned numBanks = unsigned(m_mem.spriteROMSize >> 22);
 
   const bool indirect = BIT(data[0], 13);
@@ -534,6 +570,11 @@ int CSystem32Video::DrawOneSprite(const uint16_t *data, int xoffs, int yoffs, in
 
   // sprite group modes 0-3 take the top group bit from palette bit 15, the other modes use pixel bit 15 for shadows
   color |= ((mixer[0x4C / 2] & 0x0C) == 0) ? (data[7] & 0x8000) : 0x8000;
+
+  // the palette bits above the group field clear (bit 15, and bit 14 in group modes C-F): the sprite
+  // blends with a layer under it that asks for its priority (SpriteAbove)
+  const uint16_t aboveGroup = ((mixer[0x4C / 2] & 0x0C) == 0x0C) ? 0xC000 : 0x8000;
+  const uint8_t blendAbove = (data[7] & aboveGroup) ? 0 : 1;
 
   int transmask = transparencyMasks[ctrl[4] & 3][ctrl[5] & 3];
   if (bpp8)
@@ -597,7 +638,7 @@ int CSystem32Video::DrawOneSprite(const uint16_t *data, int xoffs, int yoffs, in
       return consumed;
   }
   if (m_record)
-    RecordSprite(screen, data, left, top, clipIn, clipOut, color, transmask, indtable, bank, addr, hzoom, vzoom);
+    RecordSprite(screen, data, left, top, clipIn, clipOut, color | (blendAbove << 16), transmask, indtable, bank, addr, hzoom, vzoom);
 
   const int pixelsPerWord = bpp8 ? 4 : 8;
   const int bits = bpp8 ? 8 : 4;
@@ -609,6 +650,7 @@ int CSystem32Video::DrawOneSprite(const uint16_t *data, int xoffs, int yoffs, in
     {
       const bool doClipOut = y >= clipOut[2] && y <= clipOut[3];
       uint16_t *dest = &bitmap[size_t(y) * MAX_WIDTH];
+      uint8_t *destBlend = &blendmap[size_t(y) * MAX_WIDTH];
       int xacc = 0;
       uint32_t curaddr = addr - 1;
       unsigned pix = 0;
@@ -628,13 +670,21 @@ int CSystem32Video::DrawOneSprite(const uint16_t *data, int xoffs, int yoffs, in
               if (!indirect)
               {
                 if (pix != 0)
+                {
                   dest[x] = shadow ? uint16_t(dest[x] & 0x7FFF) : uint16_t(color | pix);
+                  if (!shadow)
+                    destBlend[x] = blendAbove;
+                }
               }
               else
               {
                 const int indpix = bpp8 ? (indtable[pix >> 4] | (pix & 0x0F)) : indtable[pix];
                 if ((indpix & transmask) != transmask)
+                {
                   dest[x] = shadow ? uint16_t(dest[x] & 0x7FFF) : uint16_t(indpix);
+                  if (!shadow)
+                    destBlend[x] = blendAbove;
+                }
               }
             }
             x += xdelta;
@@ -898,6 +948,39 @@ namespace
     default: return 0xFFFF;                                       // always
     }
   }
+
+  // Sprites above a layer that blend with it (MAME doesn't draw this): a layer
+  // that blends with the sprites (blend register bit 12) by a comparison
+  // (bits 4-5 = 0-2: priority ==, <= or >= the value) also blends with the
+  // sprites above it whose priority passes it, the sprite's colour mixed with
+  // the layer's as when the layer is on top; but only sprites whose palette
+  // word (sprite entry +E) has the bits above the sprite group field clear:
+  // bit 15, and in group modes C-F (4C bits 2-3 set; the group ends at bit 13)
+  // bit 14 too. The sprite list documents call those bits unused. "Always"
+  // (bits 4-5 = 3) never does. Returns 1 if the layer blends with sprites
+  // above it (their priorities in sprblendmask), or 0.
+  //  - Rad Mobile's title (reg 100E, priority == E, the logo's bit 15 clear):
+  //    the logo flies in translucent over the street, as on the PCB.
+  //  - Dark Edge's title (100E): the logo zooms in translucent, as on the PCB.
+  //    In the fights (NBG3 521A, priority <= A, 4C mode D) the distant
+  //    airship and towers, sprites with bit 14 clear, are misty against the
+  //    sky, as on the PCB; the Statue of Liberty and the city on the same
+  //    stage, the same group with bit 14 set, are solid (PCB: YouTube
+  //    riO1yb95z7s); the fighters, at a higher priority, stay solid.
+  //  - Dragon Ball Z V.R.V.S.'s title (NBG2 102B, priority >= B): the dragon
+  //    is solid until the game clears its sprites' bit 15 and ramps the blend
+  //    factor up, and then fades out over a second, as on the PCB.
+  //  - "Always" doesn't count, whatever mixer 4C bit 15: Alien 3's title (NBG2
+  //    103C, 4C bit 15 set) has dark blocks under the title with bit 15 clear,
+  //    and F1 Super Lap's title (1030, 4C bit 15 clear) a chrome logo with bit
+  //    15 clear that flies in over the car; both solid on the PCB, as is F1
+  //    Super Lap's car above the road in its attract. (Counted, the SegaSonic
+  //    prototype's INSERT COIN and some of the players' HUD icons would go
+  //    translucent and others not.)
+  uint8_t SpriteAbove(bool blendenable, uint16_t reg)
+  {
+    return (blendenable && BIT(reg, 12) && ((reg >> 4) & 3) != 3) ? 1 : 0;
+  }
 }
 
 // The mixer's set up for the frame: for each sprite group, the layers from
@@ -907,6 +990,7 @@ void CSystem32Video::ComputeMixer(uint8_t enablemask, Mixer &m) const
   const uint16_t *mixer = m_mem.mixerControl[m_screen];
   const bool blendenable = BIT(mixer[0x4E / 2], 11);
   m.blendfactor = (mixer[0x4E / 2] >> 8) & 7;
+  m.penPriority = BIT(mixer[0x4E / 2], 12);
 
   for (int i = 0; i < 3; i++)
   {
@@ -939,6 +1023,7 @@ void CSystem32Video::ComputeMixer(uint8_t enablemask, Mixer &m) const
       l.mixshift = (reg >> 8) & 3;
       l.blendmask = blendenable ? uint8_t((mixer[0x30 / 2 + laynum] >> 6) & 0xFF) : 0;
       l.sprblendmask = SpriteBlend(mixer[0x30 / 2 + laynum] & 0x3F);
+      l.sprabove = SpriteAbove(blendenable, mixer[0x30 / 2 + laynum]);
       l.coloroffs = ColorOffsets(mixer, BIT(mixer[0x3E / 2], laynum), BIT(mixer[0x30 / 2 + laynum], 14));
     }
   }
@@ -950,6 +1035,7 @@ void CSystem32Video::ComputeMixer(uint8_t enablemask, Mixer &m) const
     l.mixshift = (mixer[0x2C / 2] >> 8) & 3;
     l.blendmask = 0;
     l.sprblendmask = 0;
+    l.sprabove = 0;
     l.coloroffs = ColorOffsets(mixer, BIT(mixer[0x3E / 2], 8), BIT(mixer[0x3E / 2], 14));
   }
   std::stable_sort(layersort, layersort + numlayers, [](const MixerLayer &a, const MixerLayer &b) { return a.effpri > b.effpri; });
@@ -973,6 +1059,7 @@ void CSystem32Video::ComputeMixer(uint8_t enablemask, Mixer &m) const
     s.mixshift = (mixer[group] >> 8) & 3;
     s.blendmask = 0;
     s.sprblendmask = 0;
+    s.sprabove = uint8_t(priority);
     s.coloroffs = ColorOffsets(mixer, BIT(mixer[0x3E / 2], 6), BIT(mixer[0x4C / 2], 15));
   }
 }
@@ -983,55 +1070,7 @@ uint16_t CSystem32Video::LayerColor(const MixerLayer &l, int pix) const
   return m_mem.paletteRAM[m_screen][(l.palbase + ((pix >> l.mixshift) & 0xFFF0) + (pix & 0x0F)) & 0x3FFF];
 }
 
-// Opaque NBG layers (1FF8E bits 8-11, NBG0-3; MAME doesn't draw them). A pen
-// 0 pixel of an opaque layer replaces the background colour; everything else
-// stays in front of it, the theory in MAME's open questions. On the zoom
-// layers (NBG0-1) it also hides the tilemap layers below it that aren't opaque
-// themselves, and a pixel of value 0 (colour 0, pen 0) stays transparent. The
-// sprites, at any priority, stay in front.
-//  - Dark Edge sets $800 for its skies, which have black holes otherwise,
-//    Rad Rally $800 while driving (the mirror), Dragon Ball Z $400/$C00, Title
-//    Fight $C00 (value 0 pixels opaque: its stats screen's black background).
-//  - Rad Rally's course select sets $200: NBG1's pen 0 fills holes in the
-//    pictures and hides NBG3's message (below the scrolling one) in the night
-//    picture's sky.
-//  - SegaSonic's how to play screen sets $A00: the PCB shows the background
-//    in the top left, where NBG1 is value 0 (palette entry 0 is orange). Its
-//    island map sets $B00: NBG0 (the water and the island) shows through NBG1's
-//    pen 0 around the island's pieces, which is debug green.
-//  - Hard Dunk sets $F00: its title text boxes are NBG0-1 pen 0, behind the
-//    sprites, and its title text is on NBG0, below NBG2's value 0 pen 0.
-// under[x] is the palette entry of the highest priority opaque pen 0, or
-// 0xFFFF.
-void CSystem32Video::OpaquePens(int width, const uint16_t *const pen0[4], const Mixer &m, uint16_t r8E, uint16_t *const layers[NUM_LAYERS], uint16_t *under) const
-{
-  std::fill_n(under, width, uint16_t(0xFFFF));
-  if ((r8E & 0x0F00) == 0)
-    return;
-  for (int i = m.numEntries - 1; i >= 0; i--)   // from the bottom up, the top one wins
-  {
-    const MixerLayer &l = m.order[0][i];
-    if (l.index < NBG0 || l.index > NBG3 || !BIT(r8E, 8 + l.index - NBG0) || !pen0[l.index - NBG0])
-      continue;
-    const bool zoom = l.index <= NBG1;
-    const uint16_t *src = pen0[l.index - NBG0];
-    for (int x = 0; x < width; x++)
-    {
-      if (src[x] == NO_PEN0 || (zoom && src[x] == 0))
-        continue;
-      under[x] = uint16_t((l.palbase + ((src[x] >> l.mixshift) & 0xFFF0)) & 0x3FFF);
-      for (int j = i + 1; zoom && j < m.numEntries; j++)
-      {
-        const int below = m.order[0][j].index;
-        const bool belowOpaque = below >= NBG0 && below <= NBG3 && BIT(r8E, 8 + below - NBG0);
-        if (below != SPRITES && below != BACKGROUND && !belowOpaque && layers[below])
-          layers[below][x] = 0;
-      }
-    }
-  }
-}
-
-void CSystem32Video::MixLine(int y, int width, const uint16_t *const layers[NUM_LAYERS], const uint16_t *under, const Mixer &m, uint32_t *dest) const
+void CSystem32Video::MixLine(int y, int width, const uint16_t *const layers[NUM_LAYERS], const Mixer &m, uint32_t *dest) const
 {
   const uint8_t *ctrl = m_mem.spriteControlLatched;
 
@@ -1040,6 +1079,7 @@ void CSystem32Video::MixLine(int y, int width, const uint16_t *const layers[NUM_
   const int sprdx = BIT(ctrl[2], 0) ? -1 : 1;
   const int spry = BIT(ctrl[2], 1) ? (HEIGHT - 1 - y) : y;
   const uint16_t *sprites = &m_sprites[m_screen][m_front][size_t(spry) * MAX_WIDTH];
+  const uint8_t *spriteBlend = &m_spriteBlend[m_screen][m_front][size_t(spry) * MAX_WIDTH];
 
   // the topmost non-transparent pixel at or below a layer
   auto findPixel = [&](const MixerLayer *from, int x, int sprpix, int &pix, int &shadow) -> const MixerLayer *
@@ -1049,7 +1089,7 @@ void CSystem32Video::MixLine(int y, int width, const uint16_t *const layers[NUM_
       if (l->index != SPRITES)
       {
         pix = layers[l->index][x] & 0x1FFF;
-        if (pix != 0 || l->index == BACKGROUND)
+        if (pix != 0 || (layers[l->index][x] & OPAQUE_PEN0) || l->index == BACKGROUND)
           return l;
       }
       else
@@ -1074,10 +1114,25 @@ void CSystem32Video::MixLine(int y, int width, const uint16_t *const layers[NUM_
     int firstpix = 0, shadow = 0;
     const MixerLayer *first = findPixel(&m.order[sprgroup][0], x, sprpix, firstpix, shadow);
 
-    // an opaque pen 0 replaces the background colour but keeps the background's
-    // colour offset and blending (none); the blend below uses the same under[x],
-    // the highest priority opaque pen 0 even when it is above the first layer
-    firstpix = (first->index == BACKGROUND && under[x] != 0xFFFF) ? m_mem.paletteRAM[m_screen][under[x]] : LayerColor(*first, firstpix);
+    // Pen priority (mixer 4E bit 12; MAME doesn't draw it): a tilemap layer's
+    // pens 8-F beat the sprites of its own priority, which otherwise win the
+    // tie. Rad Mobile sets it while driving: its mirror is NBG0, the frame and
+    // buttons pens 8-F and the glass pen 1, at the priority of the cars seen in
+    // it (group 0), and the cars are clipped to a rectangle that takes in the
+    // frame's top edge and the buttons. On the PCB the rounded frame covers the
+    // cars. No other game sets the bit in its attract mode.
+    if (m.penPriority && first->index == SPRITES)
+    {
+      int lp = 0, ls = 0;
+      const MixerLayer *l = findPixel(first + 1, x, sprpix, lp, ls);
+      if (l->index < SPRITES && (l->effpri >> 3) == (first->effpri >> 3) && (lp & 8))
+      {
+        first = l;
+        firstpix = lp;
+      }
+    }
+
+    firstpix = LayerColor(*first, firstpix);
     const int *rgbdelta = m.rgboffs[first->coloroffs];
     int r = ((firstpix >> 0) & 0x1F) + rgbdelta[0];
     int g = ((firstpix >> 5) & 0x1F) + rgbdelta[1];
@@ -1089,9 +1144,27 @@ void CSystem32Video::MixLine(int y, int width, const uint16_t *const layers[NUM_
       int secondpix = 0;
       const MixerLayer *second = findPixel(first + 1, x, sprpix, secondpix, shadow);
       const int laynum = second->index;
+      // A sprite below is compared by its group, as MAME draws it, though a
+      // sprite above is compared by its priority (SpriteAbove) and MAME's
+      // hardware notes say priority for both. Unconfirmed: in the attract
+      // modes the two differ only in one frame of Air Rescue (map markers).
       if (BIT(first->blendmask, laynum) && (laynum != SPRITES || BIT(first->sprblendmask, sprgroup)))
       {
-        secondpix = (laynum == BACKGROUND && under[x] != 0xFFFF) ? m_mem.paletteRAM[m_screen][under[x]] : LayerColor(*second, secondpix);
+        secondpix = LayerColor(*second, secondpix);
+        rgbdelta = m.rgboffs[second->coloroffs];
+        r = (r * (7 - m.blendfactor) + (((secondpix >> 0) & 0x1F) + rgbdelta[0]) * (m.blendfactor + 1)) >> 3;
+        g = (g * (7 - m.blendfactor) + (((secondpix >> 5) & 0x1F) + rgbdelta[1]) * (m.blendfactor + 1)) >> 3;
+        b = (b * (7 - m.blendfactor) + (((secondpix >> 10) & 0x1F) + rgbdelta[2]) * (m.blendfactor + 1)) >> 3;
+      }
+    }
+    else if (first->index == SPRITES && spriteBlend[sprx])
+    {
+      // a sprite above a layer that blends with sprites of its priority (SpriteAbove)
+      int secondpix = 0;
+      const MixerLayer *second = findPixel(first + 1, x, sprpix, secondpix, shadow);
+      if (second->index < SPRITES && second->sprabove && BIT(second->sprblendmask, first->sprabove))
+      {
+        secondpix = LayerColor(*second, secondpix);
         rgbdelta = m.rgboffs[second->coloroffs];
         r = (r * (7 - m.blendfactor) + (((secondpix >> 0) & 0x1F) + rgbdelta[0]) * (m.blendfactor + 1)) >> 3;
         g = (g * (7 - m.blendfactor) + (((secondpix >> 5) & 0x1F) + rgbdelta[1]) * (m.blendfactor + 1)) >> 3;
@@ -1141,6 +1214,8 @@ void CSystem32Video::DrawFrame(int screen, std::vector<uint32_t> &image, int &wi
     m_ramWords[screen].clear();
     gpu->spriteBuffers[0] = m_sprites[screen][0];
     gpu->spriteBuffers[1] = m_sprites[screen][1];
+    gpu->spriteBlend[0] = m_spriteBlend[screen][0];
+    gpu->spriteBlend[1] = m_spriteBlend[screen][1];
     gpu->spriteFront = m_front;
     gpu->spriteROM = m_mem.spriteROM;
     gpu->spriteROMSize = m_mem.spriteROMSize;
@@ -1176,7 +1251,7 @@ void CSystem32Video::DrawFrame(int screen, std::vector<uint32_t> &image, int &wi
     for (int i = 0; i < mixer.numEntries; i++)
       if (mixer.order[0][i].index != SPRITES)
         layerInfo[mixer.order[0][i].index] = &mixer.order[0][i];
-    gpu->layers.assign(size_t(System32GPUFrame::NUM_LAYERS) * width * HEIGHT, 0);
+    gpu->layers.assign(size_t(System32GPUFrame::NUM_SLICES) * width * HEIGHT, 0);
   }
 
   static uint16_t lines[NUM_LAYERS][MAX_WIDTH];
@@ -1189,17 +1264,14 @@ void CSystem32Video::DrawFrame(int screen, std::vector<uint32_t> &image, int &wi
       DrawTextLine(y, width, lines[TEXT]);
       layers[TEXT] = lines[TEXT];
     }
-    static uint16_t pen0Lines[4][MAX_WIDTH];
-    const uint16_t *pen0[4] = {};
     for (int bg = 0; bg < 4; bg++)
       if (enable[NBG0 + bg])
       {
         if (bg < 2)
-          DrawZoomLine(bg, y, width, tilebankExternal, lines[NBG0 + bg], pen0Lines[bg]);
+          DrawZoomLine(bg, y, width, tilebankExternal, lines[NBG0 + bg]);
         else
-          DrawRowscrollLine(bg, y, width, tilebankExternal, lines[NBG0 + bg], pen0Lines[bg]);
+          DrawRowscrollLine(bg, y, width, tilebankExternal, lines[NBG0 + bg]);
         layers[NBG0 + bg] = lines[NBG0 + bg];
-        pen0[bg] = pen0Lines[bg];
       }
     if (enable[BITMAP])
     {
@@ -1208,12 +1280,10 @@ void CSystem32Video::DrawFrame(int screen, std::vector<uint32_t> &image, int &wi
     }
     std::fill_n(lines[BACKGROUND], width, BackgroundColor(flip ? HEIGHT - 1 - y : y));
     layers[BACKGROUND] = lines[BACKGROUND];
-    static uint16_t under[MAX_WIDTH];
-    OpaquePens(width, pen0, mixer, r8E, layers, under);
 
     if (!gpu)
     {
-      MixLine(y, width, layers, under, mixer, &image[size_t(y) * width]);
+      MixLine(y, width, layers, mixer, &image[size_t(y) * width]);
       continue;
     }
     for (int laynum = 0; laynum < NUM_LAYERS; laynum++)
@@ -1222,13 +1292,16 @@ void CSystem32Video::DrawFrame(int screen, std::vector<uint32_t> &image, int &wi
         continue;
       const int slice = (laynum == BACKGROUND) ? System32GPUFrame::BACKGROUND_SLICE : laynum;
       uint32_t *dst = &gpu->layers[(size_t(slice) * HEIGHT + y) * width];
+      uint32_t *penflags = &gpu->layers[(size_t(System32GPUFrame::PENFLAGS_SLICE) * HEIGHT + y) * width];
       for (int x = 0; x < width; x++)
       {
         const int pix = layers[laynum][x] & 0x1FFF;
-        if (pix == 0 && laynum != BACKGROUND)
+        if (pix == 0 && !(layers[laynum][x] & OPAQUE_PEN0) && laynum != BACKGROUND)
           continue;
-        const uint16_t c = (laynum == BACKGROUND && under[x] != 0xFFFF) ? m_mem.paletteRAM[screen][under[x]] : LayerColor(*layerInfo[laynum], pix);
+        const uint16_t c = LayerColor(*layerInfo[laynum], pix);
         dst[x] = 0xFF000000 | (uint32_t((c & 0x1F) << 3) << 16) | (uint32_t(((c >> 5) & 0x1F) << 3) << 8) | uint32_t(((c >> 10) & 0x1F) << 3);
+        if (laynum != BACKGROUND && (pix & 8))
+          penflags[x] |= (1u << slice) << 16;   // (red)
       }
     }
   }
@@ -1278,8 +1351,14 @@ void CSystem32Video::DrawFrame(int screen, std::vector<uint32_t> &image, int &wi
         int *o = gpu->order[group * 8 + i];
         o[0] = valid ? (l.index == BACKGROUND ? System32GPUFrame::BACKGROUND_SLICE : l.index == SPRITES ? System32GPUFrame::SPRITES : l.index) : System32GPUFrame::BACKGROUND_SLICE;
         o[1] = valid ? l.palbase : 0;
-        o[2] = valid ? (l.mixshift | (l.coloroffs << 4) | (l.sprblendmask << 8)) : 0;
-        o[3] = valid ? l.blendmask : 0;
+        o[2] = valid ? (l.mixshift | (l.coloroffs << 4) | (l.sprblendmask << 8) | (l.sprabove << 24)) : 0;
+        // pen priority applies to the layers at the priority of the group's sprites
+        int sprpri = -1;
+        for (int j = 0; j < mixer.numEntries; j++)
+          if (mixer.order[group][j].index == SPRITES)
+            sprpri = mixer.order[group][j].effpri >> 3;
+        const bool penpri = mixer.penPriority && l.index < SPRITES && (l.effpri >> 3) == sprpri;
+        o[3] = valid ? (l.blendmask | (penpri ? 0x100 : 0)) : 0;
       }
     gpu->groupShift = mixer.groupShift;
     gpu->groupMask = mixer.groupMask;
@@ -1314,6 +1393,10 @@ void CSystem32Video::SaveState(CBlockFile *StateFile, const std::string &prefix)
   }
   StateFile->NewBlock((prefix + "System 32 sprite list").c_str(), __FILE__);
   StateFile->Write(&m_list, uint32_t(sizeof(m_list)));
+  StateFile->NewBlock((prefix + "System 32 sprite blend").c_str(), __FILE__);
+  for (int s = 0; s < Screens(); s++)
+    for (auto &b : m_spriteBlend[s])
+      StateFile->Write(b.data(), uint32_t(b.size()));
 }
 
 void CSystem32Video::LoadState(CBlockFile *StateFile, const std::string &prefix)
@@ -1335,6 +1418,14 @@ void CSystem32Video::LoadState(CBlockFile *StateFile, const std::string &prefix)
     StateFile->Read(&m_list, uint32_t(sizeof(m_list)));
   if (m_list.waiting != 2)
     m_list.budget = 0;
+  // (older states don't have it: no sprite blends until the buffers are drawn again)
+  for (auto &screen : m_spriteBlend)
+    for (auto &b : screen)
+      std::fill(b.begin(), b.end(), 0);
+  if (Result::OKAY == StateFile->FindBlock((prefix + "System 32 sprite blend").c_str()))
+    for (int s = 0; s < Screens(); s++)
+      for (auto &b : m_spriteBlend[s])
+        StateFile->Read(b.data(), uint32_t(b.size()));
   m_resync[0] = m_resync[1] = true;
   ClearRecords();
 }

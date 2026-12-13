@@ -92,6 +92,7 @@
 #include "OSD/Audio.h"
 #include "OSD/Outputs.h"
 #include "Sound/MultiPCM.h"
+#include "Util/MemoryDump.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -743,9 +744,37 @@ void CSystem32::WriteWord(uint32_t addr, uint16_t data, uint16_t mask)
       if (mask & 0xFF00) IntControlWrite(o + 1, uint8_t(data >> 8));
     }
     break;   // (D80000-DFFFFF: random number seed, ignored)
+  case 0xE:
+    if (addr < 0xE00010)
+    {
+      if (mask & 0x00FF) SetMemTiming(addr & 0xF, uint8_t(data));
+      if (mask & 0xFF00) SetMemTiming((addr & 0xF) + 1, uint8_t(data >> 8));
+    }
+    break;
   default:
     break;
   }
+}
+
+void CSystem32::SetMemTiming(unsigned megabyte, uint8_t code)
+{
+  // The V60's bus cycles in each megabyte, from the 315-5385's code (s32tech,
+  // "Memory timing": 0 moderate, 1 short, 2 moderate, 3 long; "the length of
+  // the wait state portion of a V60 bus access cycle"). The uPD70616 data
+  // sheet has a standard cycle of four clocks and a short one of three; the
+  // 315-5385 drives the V60's BMODE and wait inputs. Long as one wait state
+  // more is the MiSTer core's reading (s32_v60bus.sv), which puts two real
+  // Golden Axe 2 boards' attract load times about right (2.0x MAME's flat 8
+  // clocks an instruction, against 1.7-2.4x on footage). Multi 32: the V70
+  // has a 32-bit bus with two-clock cycles, which this model doesn't do; it
+  // keeps the flat 8.
+  m_memTiming[megabyte & 15] = code & 3;
+  if (m_multi32)
+    return;
+  uint8_t clocks[16];
+  for (unsigned i = 0; i < 16; i++)
+    clocks[i] = m_memTiming[i] == 1 ? 3 : (m_memTiming[i] == 3 ? 5 : 4);
+  m_v60.SetBusTiming(clocks);
 }
 
 UINT8 CSystem32::Read8(UINT32 addr)
@@ -1278,15 +1307,8 @@ void CSystem32::UpdateInputs()
     {
       service12 |= sw(m_inputs->service[0]) ? 0x01 : 0;
       service12 |= sw(m_inputs->test[0]) ? 0x02 : 0;
-      // Z: the lever (Throttle Up/Down), or the throttle axis when it's mapped and moved
-      if (sw(m_inputs->throttleUp))
-        m_throttleLever = std::min(0xFF, m_throttleLever + 5);
-      if (sw(m_inputs->throttleDown))
-        m_throttleLever = std::max(0, m_throttleLever - 5);
-      int z = m_throttleLever;
-      if (m_inputs->throttle && m_inputs->throttle->value)
-        z = int(m_inputs->throttle->value);
-      m_analog[2] = uint8_t(z);
+      // Z: the height lever
+      m_analog[2] = m_inputs->heightLever ? uint8_t(m_inputs->heightLever->value) : 0x80;
     }
     else
       m_analog[2] = 0x80;
@@ -1846,7 +1868,6 @@ void CSystem32::Reset(void)
   for (auto &t : m_trackball)
     t = Trackball();
   m_trackballAxisValid = false;
-  m_throttleLever = 0x80;
   m_highGear = false;
 
   m_spriteRenderCount = 0;
@@ -1859,6 +1880,10 @@ void CSystem32::Reset(void)
   m_ppiControl = 0x9B;
   m_ppiOutput[0] = m_ppiOutput[1] = m_ppiOutput[2] = 0;
 
+  // the memory timing codes as the games write them (Golden Axe 2, Spider-Man)
+  static const uint8_t timing[16] = { 0, 0, 3, 2, 2, 0, 0, 2, 0, 0, 0, 0, 3, 2, 0, 0 };
+  for (unsigned i = 0; i < 16; i++)
+    SetMemTiming(i, timing[i]);
   m_v60.Reset();
   m_z80.Reset();
   if (m_hasV25)
@@ -1916,6 +1941,8 @@ void CSystem32::SaveState(CBlockFile *SaveState)
   SaveState->Write(m_random);
   SaveState->Write(m_frameNumber);
   m_v60.SaveState(SaveState, Block("System 32 V60").c_str());
+  SaveState->NewBlock(Block("System 32 memory timing").c_str(), __FILE__);
+  SaveState->Write(m_memTiming, sizeof(m_memTiming));
   m_z80.SaveState(SaveState, Block("System 32 Z80").c_str());
   m_ym[0]->SaveState(SaveState, Block("System 32 YM3438 1").c_str());
   if (m_ym[1])
@@ -1969,7 +1996,9 @@ void CSystem32::SaveState(CBlockFile *SaveState)
     SaveState->NewBlock("System 32 dual", __FILE__);
     SaveState->Write(m_dualCommsRAM.data(), uint32_t(m_dualCommsRAM.size() * 2));
     SaveState->Write(m_arescueDSPIO);
-    SaveState->Write(m_throttleLever);
+    // Unused (was the Air Rescue lever position, now an input). Always 0; keeps old save states loadable. Do not reuse.
+    int32_t unused = 0;
+    SaveState->Write(unused);
     m_sub->SaveState(SaveState);
   }
 }
@@ -2008,6 +2037,13 @@ void CSystem32::LoadState(CBlockFile *SaveState)
   SaveState->Read(m_random);
   SaveState->Read(m_frameNumber);
   m_v60.LoadState(SaveState, Block("System 32 V60").c_str());
+  if (Result::OKAY == SaveState->FindBlock(Block("System 32 memory timing").c_str()))
+  {
+    uint8_t timing[16];
+    SaveState->Read(timing, sizeof(timing));
+    for (unsigned i = 0; i < 16; i++)
+      SetMemTiming(i, timing[i]);
+  }
   m_z80.LoadState(SaveState, Block("System 32 Z80").c_str());
   m_ym[0]->LoadState(SaveState, Block("System 32 YM3438 1").c_str());
   if (m_ym[1])
@@ -2065,7 +2101,9 @@ void CSystem32::LoadState(CBlockFile *SaveState)
   {
     SaveState->Read(m_dualCommsRAM.data(), uint32_t(m_dualCommsRAM.size() * 2));
     SaveState->Read(m_arescueDSPIO);
-    SaveState->Read(m_throttleLever);
+    // Unused (see SaveState); do not reuse
+    int32_t unused;
+    SaveState->Read(unused);
     m_sub->LoadState(SaveState);
   }
   UpdateIRQState();
@@ -2115,7 +2153,7 @@ bool CSystem32::LoadROMs(const ROMSet &rom_set)
   auto load = [&](const char *region, std::vector<uint8_t> &dest, size_t size, bool required, bool mirror = false) -> bool
   {
     dest.assign(size, 0xFF);
-    ROM rom = rom_set.get_rom(region);
+    ROM rom = rom_set.GetROM(region);
     if (!rom.size)
     {
       if (required)
@@ -2137,11 +2175,11 @@ bool CSystem32::LoadROMs(const ROMSet &rom_set)
   if (!load("maincpu", m_maincpu, 0x200000, true))
     return false;
   // the 16-bit data ROMs at 100000 (MAME's ROM_LOAD16_BYTE pairs)
-  ROM data = rom_set.get_rom("maincpu_data");
+  ROM data = rom_set.GetROM("maincpu_data");
   if (data.size)
     data.CopyTo(&m_maincpu[0x100000], std::min<size_t>(data.size, 0x100000));
   // the V25 protection CPU (Golden Axe 2), its ROM's address lines scrambled
-  ROM mcu = rom_set.get_rom("mcu");
+  ROM mcu = rom_set.GetROM("mcu");
   m_hasV25 = mcu.size != 0;
   if (m_hasV25)
   {
@@ -2153,7 +2191,7 @@ bool CSystem32::LoadROMs(const ROMSet &rom_set)
   }
   // a default EEPROM image (MAME's ROM_REGION16_BE "eeprom": big-endian
   // words), used when there is no NVRAM file
-  ROM eeprom = rom_set.get_rom("eeprom");
+  ROM eeprom = rom_set.GetROM("eeprom");
   m_eepromDefault.clear();
   if (eeprom.size >= 2)
   {
@@ -2163,7 +2201,7 @@ bool CSystem32::LoadROMs(const ROMSet &rom_set)
       m_eepromDefault.push_back(uint16_t((raw[i] << 8) | raw[i + 1]));
   }
   // the Z80's ROM: its size (a power of 2) is where the banks wrap
-  ROM sound = rom_set.get_rom("soundcpu");
+  ROM sound = rom_set.GetROM("soundcpu");
   size_t soundSize = 0x2000;
   while (soundSize < sound.size && soundSize < 0x400000)
     soundSize <<= 1;
@@ -2376,6 +2414,24 @@ CSystem32::CSystem32(Util::Config::Node &config, CInputs *inputs, COutputs *outp
 
 CSystem32::~CSystem32(void)
 {
+  if (m_config["DumpMemory"].ValueAsDefault<bool>(false))
+  {
+    // The second board of a two-board game (m_sub) adds the prefix "sub_"
+    const std::string prefix = m_dualRole == 1 ? "sub_" : "";
+    auto dump = [&](const char *name, const char *file, const auto &buf)
+    {
+      std::string path = prefix + file;
+      Util::DumpMemory(name, path.c_str(), buf);
+    };
+    dump("work RAM", "work_ram.bin", m_workRAM);
+    dump("video RAM", "video_ram.bin", m_videoRAM);
+    dump("sprite RAM", "sprite_ram.bin", m_spriteRAM);
+    dump("palette RAM 0", "palette_ram_0.bin", m_paletteRAM[0]);
+    dump("palette RAM 1", "palette_ram_1.bin", m_paletteRAM[1]);
+    dump("shared RAM", "shared_ram.bin", m_sharedRAM);
+    dump("dual comms RAM", "dual_comms_ram.bin", m_dualCommsRAM);
+  }
+
   for (CSystem32 *&board : s_boards)
     if (board == this)
       board = nullptr;

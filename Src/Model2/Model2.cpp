@@ -41,6 +41,8 @@
 #include "OSD/Video.h"
 #include "Graphics/SuperAA.h"
 #include "Util/Format.h"
+#include "Util/MemoryDump.h"
+#include "Util/BMPFile.h"
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -1893,6 +1895,7 @@ static const struct { const char *game; const char *layout; } s_controlLayouts[]
   { "bel", "analoggun" },
   { "hotd", "gun" },
   { "hotdo", "gun" },
+  { "hotdau", "gun" },
   { "hotdp", "gun" },
   { "overrev", "indy500" },
   { "rascot2", "fighting" },
@@ -2043,20 +2046,27 @@ void CModel2::UpdateInputs(void)
 
   case Layout::Desert:
   {
-    // Desert Tank (I/O board): steering, accelerator, brake on channels 0-2;
-    // VR 1-3 in IN0 bits 5-7; shift (toggle) IN1 bit 0, machine gun bit 4,
-    // cannon bit 5
+    // Desert Tank (I/O board): handle (steering) and accelerator on channels
+    // 0-1; channel 2 (the input test's TURRET, MAME's BRAKE) raises the gun
+    // barrel at 00 and lowers it at FF, level at 80. VR 1-3 in IN0 bits 5-7;
+    // shift (toggle) IN1 bit 0, machine gun bit 4, cannon bit 5. The barrel
+    // is the height lever (reversed about the centre, so up raises it)
     m_analog[0] = steer;
     m_analog[1] = accel;
-    m_analog[2] = brake;
+    // Clamp the lever to 2E-EB (channel 2 then reads 15-D2). Without the
+    // clamp, the barrel moves erratically when it reaches its limits: it can
+    // go back up and stay up. This range is a guess, not verified against
+    // the arcade machine
+    int clampedLever = m_inputs->heightLever ? std::clamp(int(m_inputs->heightLever->value), 0x2E, 0xEB) : 0x80;
+    m_analog[2] = uint8_t(0x100 - clampedLever);
     in0 |= sw(m_inputs->vr[0]) ? 0x20 : 0;
     in0 |= sw(m_inputs->vr[1]) ? 0x40 : 0;
     in0 |= sw(m_inputs->vr[2]) ? 0x80 : 0;
     if (m_inputs->gearShiftUp && m_inputs->gearShiftUp->Pressed())
       m_gearSel ^= 1;
     in1 |= (m_gearSel & 1) ? 0x01 : 0;
-    in1 |= sw(m_inputs->analogJoyTrigger1) ? 0x10 : 0;
-    in1 |= sw(m_inputs->analogJoyTrigger2) ? 0x20 : 0;
+    in1 |= sw(m_inputs->desertTankMachineGun) ? 0x10 : 0;
+    in1 |= sw(m_inputs->desertTankCannon) ? 0x20 : 0;
     break;
   }
 
@@ -2342,7 +2352,7 @@ void CModel2::InitExtras(const Game &game, const ROMSet &rom_set)
   else if (game.name == "daytonagtx")
   {
     m_extra = Extra::DaytonaGtx;
-    ROM prot = rom_set.get_rom("prot_data");
+    ROM prot = rom_set.GetROM("prot_data");
     m_protData.assign(0x200000, 0xFF);
     if (prot.size)
       prot.CopyTo(m_protData.data(), std::min<size_t>(prot.size, m_protData.size()));
@@ -3309,7 +3319,7 @@ bool CModel2::LoadROMs(const ROMSet &rom_set)
   auto loadBytes = [&](const char *region, std::vector<uint8_t> &dest, size_t size, bool required) -> bool
   {
     dest.assign(size, 0);
-    ROM rom = rom_set.get_rom(region);
+    ROM rom = rom_set.GetROM(region);
     if (!rom.size)
     {
       if (required)
@@ -3322,7 +3332,7 @@ bool CModel2::LoadROMs(const ROMSet &rom_set)
 
   auto loadWords = [&](const char *region, std::vector<uint32_t> &dest, size_t words, bool required) -> bool
   {
-    ROM rom = rom_set.get_rom(region);
+    ROM rom = rom_set.GetROM(region);
     if (!rom.size)
     {
       if (required)
@@ -3357,7 +3367,7 @@ bool CModel2::LoadROMs(const ROMSet &rom_set)
   if (!loadWords("polygons", m_polyROM, 0, true))
     return false;
 
-  ROM textures = rom_set.get_rom("textures");
+  ROM textures = rom_set.GetROM("textures");
   m_textureROM.assign(0x1000000 / 2, 0xFFFF);
   if (textures.size)
     textures.CopyTo(reinterpret_cast<uint8_t *>(m_textureROM.data()), std::min<size_t>(textures.size, 0x1000000));
@@ -3372,7 +3382,7 @@ bool CModel2::LoadROMs(const ROMSet &rom_set)
   }
   loadBytes("sound_program", m_soundProgram, 0x80000, false);
   // Some 2A cabinets (Manx TT DX) also have the Model 1 sound board
-  if (rom_set.get_rom("m1_sound_program").size)
+  if (rom_set.GetROM("m1_sound_program").size)
   {
     loadBytes("m1_sound_program", m_m1SoundProgram, 0xC0000, false);
     loadBytes("mpcm1", m_mpcm1, 0x400000, false);
@@ -3382,7 +3392,7 @@ bool CModel2::LoadROMs(const ROMSet &rom_set)
   // the upper 8 MB, which no Model 2 game needs: both halves are the same
   loadBytes("samples", m_samples, 0x1000000, false);
   // Digital Sound Board (Sega Touring Car Championship: Z80, Top Skater: 68000)
-  if (rom_set.get_rom("mpeg_program").size)
+  if (rom_set.GetROM("mpeg_program").size)
   {
     loadBytes("mpeg_program", m_dsbProgram, 0x20000, false);
     loadBytes("mpeg_music", m_dsbMusic, 0x1000000, false);
@@ -3437,7 +3447,7 @@ Result CModel2::Init(const Game &game, const ROMSet &rom_set)
   m_driveOutputs = m_driveBoard.present || game.driveboard_type == Game::DRIVE_BOARD_WHEEL;
   if (game.driveboard_type == Game::DRIVE_BOARD_WHEEL && m_config["ForceFeedback"].ValueAsDefault<bool>(false))
   {
-    ROM rom = rom_set.get_rom("driveboard_program");
+    ROM rom = rom_set.GetROM("driveboard_program");
     // 2B/2C (Indy 500, Touring Car, Over Rev, Super GT 24h): EPR-18261, Model 3's board (Le Mans 24 has the same
     // program), simulated when the ROM is missing (MAME's sets have it for stcc only)
     bool epr18261 = m_model2b || m_model2c;
@@ -3484,7 +3494,7 @@ Result CModel2::Init(const Game &game, const ROMSet &rom_set)
   m_billBoard.reset();
   if (game.driveboard_type == Game::DRIVE_BOARD_BILLBOARD && m_outputs)
   {
-    ROM rom = rom_set.get_rom("driveboard_program");
+    ROM rom = rom_set.GetROM("driveboard_program");
     if (rom.size)
     {
       m_billBoardROM.assign(0x10000, 0xFF);
@@ -3605,7 +3615,7 @@ Result CModel2::Init(const Game &game, const ROMSet &rom_set)
   // quads or triangles, as the Model 3 renderer
   m_video3d.SetGPUQuads(m_config["QuadRendering"].ValueAsDefault<bool>(true));
 
-  if (m_original && rom_set.get_rom("sound_program").size)
+  if (m_original && rom_set.GetROM("sound_program").size)
   {
     // The Model 1 sound board, linked through the UART both ways
     m_m1SoundBoard = std::make_unique<CModel1SoundBoard>(m_config);
@@ -3621,7 +3631,7 @@ Result CModel2::Init(const Game &game, const ROMSet &rom_set)
   }
   // Sound board (68000 + SCSP), linked through the UART: what the i960
   // sends goes to the SCSP's MIDI input
-  else if (!m_original && !m_soundProgram.empty() && rom_set.get_rom("sound_program").size)
+  else if (!m_original && !m_soundProgram.empty() && rom_set.GetROM("sound_program").size)
   {
     m_soundBoard = std::make_unique<CSoundBoard>(m_config);
     if (Result::OKAY != m_soundBoard->Init(m_soundProgram.data(), m_samples.data()))
@@ -3749,6 +3759,51 @@ CModel2::CModel2(Util::Config::Node &config, CInputs *inputs, COutputs *outputs,
 {
 }
 
+void CModel2::DumpTextures() const
+{
+  constexpr int width = 2048, height = 1024;
+  std::vector<uint8_t> image(width * height * 4);
+  for (int sheet = 0; sheet < 2; sheet++)
+  {
+    if (m_textureRAM[sheet].empty())
+      continue;
+    uint8_t *p = image.data();
+    for (int y = 0; y < height; y++)
+    {
+      for (int x = 0; x < width; x++)
+      {
+        uint8_t luma = uint8_t(Model2::CVideo::get_texel(0, 0, x, y, m_textureRAM[sheet].data()) * 17);
+        *p++ = luma;
+        *p++ = luma;
+        *p++ = luma;
+        *p++ = 0xFF;
+      }
+    }
+    std::string file = Util::Format() << "textures_" << sheet << ".bmp";
+    if (!Util::WriteSurfaceToBMP<Util::RGBA8>(file, image.data(), width, height, false))   // returns true on error
+      printf("Wrote texture sheet %d to '%s'\n", sheet, file.c_str());
+  }
+}
+
 CModel2::~CModel2(void)
 {
+  if (m_config["DumpMemory"].ValueAsDefault<bool>(false))
+  {
+    Util::DumpMemory("RAM", "ram.bin", m_ram);
+    Util::DumpMemory("work RAM", "work_ram.bin", m_workRAM);
+    Util::DumpMemory("buffer RAM", "buffer_ram.bin", m_bufferRAM);
+    Util::DumpMemory("backup RAM", "backup_ram.bin", m_backupRAM);
+    Util::DumpMemory("palette RAM", "palette_ram.bin", m_paletteRAM);
+    Util::DumpMemory("color translation RAM", "color_xlat.bin", m_colorXlat);
+    Util::DumpMemory("texture RAM 0", "texture_ram_0.bin", m_textureRAM[0]);
+    Util::DumpMemory("texture RAM 1", "texture_ram_1.bin", m_textureRAM[1]);
+    Util::DumpMemory("luma RAM", "luma_ram.bin", m_lumaRAM);
+    Util::DumpMemory("frame buffer 0", "fb_vram_0.bin", m_fbVRAM[0]);
+    Util::DumpMemory("frame buffer 1", "fb_vram_1.bin", m_fbVRAM[1]);
+    Util::DumpMemory("TGP program", "tgp_program.bin", m_tgpProgram);
+    Util::DumpMemory("geometrizer program", "geo_program.bin", m_geoProgram);
+    Util::DumpMemory("I/O board RAM", "dpram.bin", m_dpram);
+  }
+  if (m_config["DumpTextures"].ValueAsDefault<bool>(false))
+    DumpTextures();
 }

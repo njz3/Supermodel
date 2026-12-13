@@ -71,6 +71,7 @@
 #include "OSD/Video.h"
 #include "Graphics/SuperAA.h"
 #include "Util/Format.h"
+#include "Util/MemoryDump.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -920,16 +921,6 @@ void CModel1::UpdateInputs(void)
     in1 |= sw(m_inputs->flightView[3]) ? 0x01 : 0;
   }
 
-  // Throttle lever: the up/down keys move it (full travel in about a second)
-  // and leave it there; an analog axis, when moved, overrides that
-  if (inputs & Game::INPUT_THROTTLE)
-  {
-    if (sw(m_inputs->throttleUp))
-      m_throttleLever = std::min(255, m_throttleLever + 5);
-    if (sw(m_inputs->throttleDown))
-      m_throttleLever = std::max(0, m_throttleLever - 5);
-  }
-
   if (inputs & Game::INPUT_SHIFTUPDOWN)
   {
     in1 |= sw(m_inputs->gearShiftDown) ? 0x10 : 0;
@@ -943,9 +934,7 @@ void CModel1::UpdateInputs(void)
     uint8_t y = m_inputs->analogJoyY ? (uint8_t) m_inputs->analogJoyY->value : 0x80;
     an[0] = 0xFF - x;
     an[1] = y;
-    unsigned throttle = (unsigned) m_throttleLever;
-    if ((inputs & Game::INPUT_THROTTLE) && m_inputs->throttle && m_inputs->throttle->value)
-      throttle = m_inputs->throttle->value;
+    unsigned throttle = (inputs & Game::INPUT_THROTTLE) && m_inputs->throttle ? m_inputs->throttle->value : 0;
     if (m_game.name.compare(0, 7, "wingwar") == 0)
     {
       // throttle (1-0xFF, idle at 1), machine gun, missile, smoke
@@ -1436,7 +1425,6 @@ void CModel1::Reset(void)
   m_lineEnd = 0;
   m_uartClockFrac = 0;
   m_ioBoardBootFrames = IO_BOARD_BOOT_FRAMES;
-  m_throttleLever = 0;
 
   // NetMerc reads the headset's position and orientation (from the Polhemus
   // tracker board) from the I/O board RAM at 80-8B: x, y, z and three angles
@@ -1723,7 +1711,7 @@ bool CModel1::LoadROMs(const ROMSet &rom_set)
   };
   for (const Placement &p : placements)
   {
-    ROM rom = rom_set.get_rom(p.region);
+    ROM rom = rom_set.GetROM(p.region);
     if (!rom.size)
     {
       if (p.required)
@@ -1739,7 +1727,7 @@ bool CModel1::LoadROMs(const ROMSet &rom_set)
 
   auto loadWords = [&](const char *region, std::vector<uint32_t> &dest, size_t words, bool required) -> bool
   {
-    ROM rom = rom_set.get_rom(region);
+    ROM rom = rom_set.GetROM(region);
     if (!rom.size)
     {
       if (required)
@@ -1771,7 +1759,7 @@ bool CModel1::LoadROMs(const ROMSet &rom_set)
   if (!loadWords("polygons", m_polyROM, 0x400000, true))
     return false;
   loadWords("copro_data", m_coproData, 0, false);
-  ROM nvram = rom_set.get_rom("default_nvram");
+  ROM nvram = rom_set.GetROM("default_nvram");
   m_defaultNVRAM.assign(nvram.size, 0);
   if (nvram.size)
     nvram.CopyTo(m_defaultNVRAM.data(), nvram.size);
@@ -1821,9 +1809,9 @@ Result CModel1::Init(const Game &game, const ROMSet &rom_set)
   m_geometry.AttachMemory(m_displayList0.data(), m_displayList1.data(), m_polyROM.data(), (uint32_t) m_polyROM.size(), m_paletteRAM.data(), m_colorXlat.data());
 
   // Sound board, linked through the UARTs
-  ROM soundProgram = rom_set.get_rom("sound_program");
-  ROM mpcm1 = rom_set.get_rom("mpcm1");
-  ROM mpcm2 = rom_set.get_rom("mpcm2");
+  ROM soundProgram = rom_set.GetROM("sound_program");
+  ROM mpcm1 = rom_set.GetROM("mpcm1");
+  ROM mpcm2 = rom_set.GetROM("mpcm2");
   if (soundProgram.size)
   {
     m_soundBoard = std::make_unique<CModel1SoundBoard>(m_config);
@@ -1856,7 +1844,7 @@ Result CModel1::Init(const Game &game, const ROMSet &rom_set)
 
   // Digital Sound Board (Star Wars Arcade): the Z80 MPEG board, the same as
   // Model 3's DSB1. As in MAME, it receives everything the sound 68K sends.
-  ROM mpegProgram = rom_set.get_rom("mpeg_program");
+  ROM mpegProgram = rom_set.GetROM("mpeg_program");
   if (mpegProgram.size && m_soundBoard)
   {
     if (game.mpeg_board != Game::MPEG_BOARD_DSB1)
@@ -1866,7 +1854,7 @@ Result CModel1::Init(const Game &game, const ROMSet &rom_set)
       m_dsbProgram.assign(128 * 1024, 0);
       m_dsbMPEG.assign(16 * 0x100000, 0);
       mpegProgram.CopyTo(m_dsbProgram.data(), m_dsbProgram.size());
-      ROM mpegMusic = rom_set.get_rom("mpeg_music");
+      ROM mpegMusic = rom_set.GetROM("mpeg_music");
       if (mpegMusic.size)
         mpegMusic.CopyTo(m_dsbMPEG.data(), std::min<size_t>(mpegMusic.size, m_dsbMPEG.size()));
       m_dsb = std::make_unique<CDSB1>(m_config);
@@ -1881,7 +1869,7 @@ Result CModel1::Init(const Game &game, const ROMSet &rom_set)
   m_driveOutputs = game.driveboard_type == Game::DRIVE_BOARD_WHEEL;
   if (m_driveOutputs && m_config["ForceFeedback"].ValueAsDefault<bool>(false))
   {
-    ROM rom = rom_set.get_rom("driveboard_program");
+    ROM rom = rom_set.GetROM("driveboard_program");
     {
       m_wheelBoardROM.assign(0x10000, 0xFF);
       auto board = std::make_unique<CModel2DriveBoard>(m_config);
@@ -1980,4 +1968,15 @@ CModel1::CModel1(Util::Config::Node &config, CInputs *inputs, COutputs *outputs,
 
 CModel1::~CModel1(void)
 {
+  if (m_config["DumpMemory"].ValueAsDefault<bool>(false))
+  {
+    Util::DumpMemory("RAM A", "ram_a.bin", m_ramA);
+    Util::DumpMemory("RAM B", "ram_b.bin", m_ramB);
+    Util::DumpMemory("display list 0", "display_list_0.bin", m_displayList0);
+    Util::DumpMemory("display list 1", "display_list_1.bin", m_displayList1);
+    Util::DumpMemory("palette RAM", "palette_ram.bin", m_paletteRAM);
+    Util::DumpMemory("color translation RAM", "color_xlat.bin", m_colorXlat);
+    Util::DumpMemory("coprocessor RAM", "copro_ram.bin", m_coproRAM);
+    Util::DumpMemory("I/O board RAM", "dpram.bin", m_dpram);
+  }
 }

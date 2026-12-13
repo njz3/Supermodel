@@ -77,10 +77,9 @@ namespace FileSystemPath
             break;
         case NVRAM:
         case Saves:
-        case Analysis:
             if (!s_game.empty())
                 dir /= s_game;
-            dir /= pathType == NVRAM ? "NVRAM" : pathType == Saves ? "Saves" : "Analysis";
+            dir /= pathType == NVRAM ? "NVRAM" : "Saves";
             break;
         case Log:           // at the root until a game is loaded
         case Screenshots:

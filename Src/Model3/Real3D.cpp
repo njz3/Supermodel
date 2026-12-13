@@ -1650,32 +1650,33 @@ CReal3D::~CReal3D(void)
   if (m_config["DumpTextures"].ValueAsDefault<bool>(false))
   {
     const std::string dir = FileSystemPath::HasWriteDirectory() ? FileSystemPath::GetWritePath(FileSystemPath::Log) : std::string();
-    Util::WriteSurfaceToBMP<Util::T1RGB5ContourEnabled>(dir + "textures_t1rgb5_contour.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as T1RGB5 (contour bit enabled) to 'textures_t1rgb5_contour.bmp'\n");
-    Util::WriteSurfaceToBMP<Util::T1RGB5ContourIgnored>(dir + "textures_t1rgb5_opaque.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as T1RGB5 (contour bit ignored) to 'textures_t1rgb5_opaque.bmp'\n");
-    Util::WriteSurfaceToBMP<Util::A4L4Low>(dir + "textures_a4l4_lo.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as A4L4 (low) to 'textures_a4l4_lo.bmp'\n");
-    Util::WriteSurfaceToBMP<Util::L4A4Low>(dir + "textures_l4a4_lo.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as L4A4 (low) to 'textures_l4a4_lo.bmp'\n");
-    Util::WriteSurfaceToBMP<Util::A4L4High>(dir + "textures_a4l4_hi.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as A4L4 (high) to 'textures_a4l4_hi.bmp'\n");
-    Util::WriteSurfaceToBMP<Util::L4A4High>(dir + "textures_l4a4_hi.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as L4A4 (high) to 'textures_l4a4_hi.bmp'\n");
-    Util::WriteSurfaceToBMP<Util::L8Low>(dir + "textures_l8_lo.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as L8 (low) to 'textures_l8_lo.bmp'\n");
-    Util::WriteSurfaceToBMP<Util::L8High>(dir + "textures_l8_hi.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as L8 (high) to 'textures_l8_hi.bmp'\n");
-    Util::WriteSurfaceToBMP<Util::RGBA4>(dir + "textures_rgba4.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as RGBA4 to 'textures_rgba4.bmp'\n");
-    Util::WriteSurfaceToBMP<Util::L4Channel0>(dir + "textures_l4_0.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as L4 (channel 0) to 'textures_l4_0.bmp'\n");
-    Util::WriteSurfaceToBMP<Util::L4Channel1>(dir + "textures_l4_1.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as L4 (channel 1) to 'textures_l4_1.bmp'\n");
-    Util::WriteSurfaceToBMP<Util::L4Channel2>(dir + "textures_l4_2.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as L4 (channel 2) to 'textures_l4_2.bmp'\n");
-    Util::WriteSurfaceToBMP<Util::L4Channel3>(dir + "textures_l4_3.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false);
-    printf("Wrote textures as L4 (channel 3) to 'textures_l4_3.bmp'\n");
+    // WriteSurfaceToBMP returns true on error
+    if (!Util::WriteSurfaceToBMP<Util::T1RGB5ContourEnabled>(dir + "textures_t1rgb5_contour.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as T1RGB5 (contour bit enabled) to 'textures_t1rgb5_contour.bmp'\n");
+    if (!Util::WriteSurfaceToBMP<Util::T1RGB5ContourIgnored>(dir + "textures_t1rgb5_opaque.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as T1RGB5 (contour bit ignored) to 'textures_t1rgb5_opaque.bmp'\n");
+    if (!Util::WriteSurfaceToBMP<Util::A4L4Low>(dir + "textures_a4l4_lo.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as A4L4 (low) to 'textures_a4l4_lo.bmp'\n");
+    if (!Util::WriteSurfaceToBMP<Util::L4A4Low>(dir + "textures_l4a4_lo.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as L4A4 (low) to 'textures_l4a4_lo.bmp'\n");
+    if (!Util::WriteSurfaceToBMP<Util::A4L4High>(dir + "textures_a4l4_hi.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as A4L4 (high) to 'textures_a4l4_hi.bmp'\n");
+    if (!Util::WriteSurfaceToBMP<Util::L4A4High>(dir + "textures_l4a4_hi.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as L4A4 (high) to 'textures_l4a4_hi.bmp'\n");
+    if (!Util::WriteSurfaceToBMP<Util::L8Low>(dir + "textures_l8_lo.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as L8 (low) to 'textures_l8_lo.bmp'\n");
+    if (!Util::WriteSurfaceToBMP<Util::L8High>(dir + "textures_l8_hi.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as L8 (high) to 'textures_l8_hi.bmp'\n");
+    if (!Util::WriteSurfaceToBMP<Util::RGBA4>(dir + "textures_rgba4.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as RGBA4 to 'textures_rgba4.bmp'\n");
+    if (!Util::WriteSurfaceToBMP<Util::L4Channel0>(dir + "textures_l4_0.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as L4 (channel 0) to 'textures_l4_0.bmp'\n");
+    if (!Util::WriteSurfaceToBMP<Util::L4Channel1>(dir + "textures_l4_1.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as L4 (channel 1) to 'textures_l4_1.bmp'\n");
+    if (!Util::WriteSurfaceToBMP<Util::L4Channel2>(dir + "textures_l4_2.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as L4 (channel 2) to 'textures_l4_2.bmp'\n");
+    if (!Util::WriteSurfaceToBMP<Util::L4Channel3>(dir + "textures_l4_3.bmp", reinterpret_cast<uint8_t*>(textureRAM), 2048, 2048, false))
+      printf("Wrote textures as L4 (channel 3) to 'textures_l4_3.bmp'\n");
   }
 
   Render3D = nullptr;

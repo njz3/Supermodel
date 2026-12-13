@@ -702,6 +702,7 @@ xcopy /D /Y "$(ProjectDir)..\Assets\*" "$(TargetDir)Assets"</Command>
     <ClInclude Include="..\Src\Util\Format.h" />
     <ClInclude Include="..\Src\RomPatches.h" />
     <ClInclude Include="..\Src\Util\GenericValue.h" />
+    <ClInclude Include="..\Src\Util\MemoryDump.h" />
     <ClInclude Include="..\Src\Util\NewConfig.h" />
     <ClInclude Include="..\Src\Graphics\AspectRatio.h" />
     <ClInclude Include="..\Src\Model3\DriveBoard\ServoProgramSim.h" />

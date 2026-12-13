@@ -53,11 +53,12 @@ public:
   // native size, the sprite engine's commands, and the mixer's set up
   struct GPUFrame
   {
-    enum { NUM_LAYERS = 7, BACKGROUND_SLICE = 6, SPRITES = 7 };
+    enum { NUM_LAYERS = 7, BACKGROUND_SLICE = 6, SPRITES = 7, PENFLAGS_SLICE = 7, NUM_SLICES = 8 };
     enum { SPRITE_RECORD_INTS = 40, SPRITE_RAM_WORDS = 0x8000, MAX_SPRITE_NEIGHBOURS = 8 };
     int width = 320;                      // 320 or 416, x 224
     bool displayEnable = false;
-    std::vector<uint32_t> layers;         // NUM_LAYERS slices of width x 224, 0xAARRGGBB (5 bit colours << 3), alpha 0 = transparent
+    std::vector<uint32_t> layers;         // NUM_SLICES slices of width x 224, 0xAARRGGBB (5 bit colours << 3), alpha 0 = transparent;
+                                          // PENFLAGS_SLICE: per pixel, bit n of red = slice n's pen is 8-F (pen priority)
     const uint16_t *palette = nullptr;    // 0x4000 entries
 
     // The sprite engine, drawn by the GPU into its own pair of frame buffers
@@ -77,11 +78,13 @@ public:
     std::vector<uint16_t> spriteRowEnds;  // per source row: the last word drawn (end codes), 0xFFFF = all
     std::vector<uint32_t> spriteRAMWords; // sprite RAM as graphics (SPRITE_RAM_WORDS per DRAW)
     std::vector<uint16_t> spriteBuffers[2];   // 416 x 224 each, the engine's frame buffers
+    std::vector<uint8_t>  spriteBlend[2];     // ...and per pixel, 1 = the sprite blends with a layer under it (bit 16 of a sprite pixel)
     int spriteFront = 0;                  // the visible one
     const uint8_t *spriteROM = nullptr;   // big-endian 32-bit words
     size_t spriteROMSize = 0;
     int order[16 * 8][4] = {};            // per sprite group from the top: slice (SPRITES for the sprites), palette base,
-                                          // mixshift | coloroffs << 4 | sprblendmask << 8, blendmask
+                                          // mixshift | coloroffs << 4 | sprblendmask << 8 | sprabove << 24 (see MixerLayer),
+                                          // blendmask | penpri << 8 (the layer's pens 8-F beat the group's sprites)
     int numEntries = 0;
     int groupShift = 15, groupMask = 1, shadowMask = 0, pixMask = 0, shadow = 0;
     int rgbOffs[3][3] = {};
@@ -137,6 +140,7 @@ private:
   unsigned m_totalXPixels = 0, m_totalYPixels = 0;
   GLuint m_aaTarget = 0;
   UpscaleMode m_upscaleMode = UpscaleMode::Nearest;   // tilemap layer and sprite filtering
+  bool m_sharp = false;                   // UpscaleMode nearest: sharp (not SUPERMODEL_SYSTEM32_EXACT)
   bool m_ready = false;
   std::string m_dumpFile;
   GLuint m_imageVAO = 0;                  // (no attributes: the shaders make a quad covering the viewport)

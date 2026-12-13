@@ -3029,35 +3029,35 @@ Result CModel3::Init(const Game &game, const ROMSet &rom_set)
    *    part is a mirror of (banked) CROM0.
    *  - Sample ROM: 16MB. If <= 8MB, mirror to high 8MB.
    */
-  if (rom_set.get_rom("vrom").size <= 32*0x100000)
+  if (rom_set.GetROM("vrom").size <= 32*0x100000)
   {
-    rom_set.get_rom("vrom").CopyTo(&vrom[0], 32*100000);
-    rom_set.get_rom("vrom").CopyTo(&vrom[32*0x100000], 32*0x100000);
+    rom_set.GetROM("vrom").CopyTo(&vrom[0], 32*100000);
+    rom_set.GetROM("vrom").CopyTo(&vrom[32*0x100000], 32*0x100000);
   }
   else
-    rom_set.get_rom("vrom").CopyTo(vrom, 64*0x100000);
-  if (rom_set.get_rom("banked_crom").size <= 64*0x100000)
+    rom_set.GetROM("vrom").CopyTo(vrom, 64*0x100000);
+  if (rom_set.GetROM("banked_crom").size <= 64*0x100000)
   {
-    rom_set.get_rom("banked_crom").CopyTo(&crom[8*0x100000 + 0], 64*0x100000);
-    rom_set.get_rom("banked_crom").CopyTo(&crom[8*0x100000 + 64*0x100000], 64*0x100000);
+    rom_set.GetROM("banked_crom").CopyTo(&crom[8*0x100000 + 0], 64*0x100000);
+    rom_set.GetROM("banked_crom").CopyTo(&crom[8*0x100000 + 64*0x100000], 64*0x100000);
   }
   else
-    rom_set.get_rom("banked_crom").CopyTo(&crom[8*0x100000 + 0], 128*0x100000);
-  size_t crom_size = rom_set.get_rom("crom").size;
-  rom_set.get_rom("crom").CopyTo(&crom[8*0x100000 - crom_size], crom_size);
+    rom_set.GetROM("banked_crom").CopyTo(&crom[8*0x100000 + 0], 128*0x100000);
+  size_t crom_size = rom_set.GetROM("crom").size;
+  rom_set.GetROM("crom").CopyTo(&crom[8*0x100000 - crom_size], crom_size);
   if (crom_size < 8*0x100000)
-    rom_set.get_rom("banked_crom").CopyTo(&crom[0], 8*0x100000 - crom_size);
-  if (rom_set.get_rom("sound_samples").size <= 8*0x100000)
+    rom_set.GetROM("banked_crom").CopyTo(&crom[0], 8*0x100000 - crom_size);
+  if (rom_set.GetROM("sound_samples").size <= 8*0x100000)
   {
-    rom_set.get_rom("sound_samples").CopyTo(&sampleROM[0], 8*0x100000);
-    rom_set.get_rom("sound_samples").CopyTo(&sampleROM[8*0x100000], 8*0x100000);
+    rom_set.GetROM("sound_samples").CopyTo(&sampleROM[0], 8*0x100000);
+    rom_set.GetROM("sound_samples").CopyTo(&sampleROM[8*0x100000], 8*0x100000);
   }
   else
-    rom_set.get_rom("sound_samples").CopyTo(sampleROM, 16*0x100000);
-  rom_set.get_rom("sound_program").CopyTo(soundROM, 512*1024);
-  rom_set.get_rom("mpeg_program").CopyTo(dsbROM, 128*1024);
-  rom_set.get_rom("mpeg_music").CopyTo(mpegROM, 16*0x100000);
-  rom_set.get_rom("driveboard_program").CopyTo(driveROM, 64*1024);
+    rom_set.GetROM("sound_samples").CopyTo(sampleROM, 16*0x100000);
+  rom_set.GetROM("sound_program").CopyTo(soundROM, 512*1024);
+  rom_set.GetROM("mpeg_program").CopyTo(dsbROM, 128*1024);
+  rom_set.GetROM("mpeg_music").CopyTo(mpegROM, 16*0x100000);
+  rom_set.GetROM("driveboard_program").CopyTo(driveROM, 64*1024);
 
   // Convert PowerPC and 68K ROMs to little endian words
   Util::FlipEndian32(crom, 8*0x100000 + 128*0x100000);
@@ -3125,7 +3125,7 @@ Result CModel3::Init(const Game &game, const ROMSet &rom_set)
   m_jtag.SetStepping(m_stepping);
 
   // MPEG board (if present)
-  if (rom_set.get_rom("mpeg_program").size)
+  if (rom_set.GetROM("mpeg_program").size)
   {
     if (game.mpeg_board == Game::MPEG_BOARD_DSB1)
     {
@@ -3149,7 +3149,7 @@ Result CModel3::Init(const Game &game, const ROMSet &rom_set)
   // Drive board (if present). Sega Rally 2's and ECA's boards run EPR-20512 (an original ECA cabinet's, photographed):
   // their sets without it, it is simulated, the tables it reads rebuilt (CWheelBoard::SimulateWithoutROM)
   const std::string &family = game.parent.empty() ? game.name : game.parent;
-  bool driveRomMissing = rom_set.get_rom("driveboard_program").size == 0;
+  bool driveRomMissing = rom_set.GetROM("driveboard_program").size == 0;
   uint32_t romlessDriveProgram = game.driveboard_type == Game::DRIVE_BOARD_WHEEL && driveRomMissing &&
                                  (family == "srally2" || family == "eca") ? CWheelBoard::EPR20512_CRC32 : 0;
   if (game.driveboard_type == Game::DRIVE_BOARD_WHEEL && (!driveRomMissing || romlessDriveProgram != 0))
@@ -3166,7 +3166,7 @@ Result CModel3::Init(const Game &game, const ROMSet &rom_set)
     if (DriveBoard->Init(driveROM) != Result::OKAY)
       return Result::FAIL;
   }
-  else if (game.driveboard_type == Game::DRIVE_BOARD_JOYSTICK && rom_set.get_rom("driveboard_program").size)
+  else if (game.driveboard_type == Game::DRIVE_BOARD_JOYSTICK && rom_set.GetROM("driveboard_program").size)
   {
     DriveBoard = new CJoyBoard(m_config);
     if (DriveBoard->Init(driveROM) != Result::OKAY)
@@ -3189,7 +3189,7 @@ Result CModel3::Init(const Game &game, const ROMSet &rom_set)
   // Billboard (if present). Its program ROM is loaded into the drive board ROM region. All it does is drive
   // the outputs, so it is only emulated when there are outputs to send them to.
   BillBoard = new CBillBoard();
-  bool hasBillBoard = game.driveboard_type == Game::DRIVE_BOARD_BILLBOARD && rom_set.get_rom("driveboard_program").size;
+  bool hasBillBoard = game.driveboard_type == Game::DRIVE_BOARD_BILLBOARD && rom_set.GetROM("driveboard_program").size;
   if (BillBoard->Init(hasBillBoard && Outputs ? driveROM : nullptr) != Result::OKAY)
     return Result::FAIL;
 
