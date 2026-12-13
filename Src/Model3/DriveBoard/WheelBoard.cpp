@@ -205,12 +205,14 @@ void CWheelBoard::LoadState(CBlockFile *SaveState)
 
 void CWheelBoard::Disable(void)
 {
+  m_enhanced = false;
   SendStopAll();
   CDriveBoard::Disable();
 }
 
 void CWheelBoard::Reset(void)
 {
+  m_enhanced = false;   // (the ENHANCED model takes the wheel again at the next race)
   // Before CDriveBoard::Reset(), which sets the strength DIP switches
   uint32_t crc = m_romlessCrc != 0 ? m_romlessCrc : uint32_t(crc32(0, m_rom, 0x10000));
   m_twoPowerOutputs = crc == EPR18261_CRC32;
@@ -1086,6 +1088,70 @@ void CWheelBoard::ResendForceFeedback(void)
   SendDamper(damper);
   SendConstantForce(m_constForce * m_servoGain / 0x7F);
   SendVibrate(m_vibrate * m_servoGain / 0x7F);
+  if (m_enhanced)
+  {
+    // The ENHANCED model's effects (the board's above only kept): from scratch at the next frame
+    SendEffect(FFStop, 0.0f);
+    m_enhancedForce = NAN;
+    m_enhancedDamper = -1;
+  }
+}
+
+/*
+ * Sega Rally 2's ENHANCED force feedback (Srally2Ffb.h): during a race, the model's force and the wheel's damper
+ * instead of the board's effects. The board runs on, its effects kept (m_last..., not sent), and played again when
+ * the race is over. A constant force < 0 pushes the wheel to the left, as the model's (the board's torque centres a
+ * wheel turned to the right with one, measured in agent mode, whose ffb command shows it negated). No centring spring, no
+ * friction, no vibration meanwhile, as in the port (its low speed centring is in the model)
+ */
+void CWheelBoard::SetEnhancedForce(bool on, float force, float damper)
+{
+  if (IsDisabled() || !m_inputs || !m_inputs->steering)
+    return;
+  if (!on)
+  {
+    if (!m_enhanced)
+      return;
+    // The race over: the board's effects back, as it last asked them
+    m_enhanced = false;
+    SendEffect(FFDamper, m_lastDamper / 255.0f);
+    SendEffect(FFSelfCenter, m_lastSelfCenter / 255.0f);
+    SendEffect(FFFriction, m_lastFriction / 255.0f);
+    SendEffect(FFVibrate, m_lastVibrate / 255.0f);
+    SendEffect(FFConstantForce, m_lastConstForce / (m_lastConstForce >= 0 ? 127.0f : 128.0f));
+    return;
+  }
+  if (!m_enhanced)
+  {
+    // The race on: the board's effects off, the model's on
+    m_enhanced = true;
+    SendEffect(FFSelfCenter, 0.0f);
+    SendEffect(FFFriction, 0.0f);
+    SendEffect(FFVibrate, 0.0f);
+    m_enhancedForce = NAN;
+    m_enhancedDamper = -1;
+  }
+  int damperLevel = int(std::lround(std::clamp(damper, 0.0f, 1.0f) * 255.0f));
+  if (damperLevel != m_enhancedDamper)
+  {
+    SendEffect(FFDamper, damperLevel / 255.0f);
+    m_enhancedDamper = damperLevel;
+  }
+  float f = std::clamp(force, -1.0f, 1.0f);
+  // (a step of the board's torque, 1/128, or less: sent; the same force again: not)
+  if (!(std::fabs(f - m_enhancedForce) < 0.5f / 128.0f))
+  {
+    SendEffect(FFConstantForce, f);
+    m_enhancedForce = f;
+  }
+}
+
+void CWheelBoard::SendEffect(EForceFeedback id, float force)
+{
+  ForceFeedbackCmd ffCmd{};
+  ffCmd.id = id;
+  ffCmd.force = force;
+  m_inputs->steering->SendForceFeedbackCmd(ffCmd);
 }
 
 
@@ -1096,7 +1162,7 @@ void CWheelBoard::SendStopAll(void)
   ForceFeedbackCmd ffCmd{};
   ffCmd.id = FFStop;
 
-  if (m_inputs) {
+  if (m_inputs && !m_enhanced) {   // (ENHANCED: the board's effects are only kept, stopped here)
       if (m_inputs->steering) {
           m_inputs->steering->SendForceFeedbackCmd(ffCmd);
       }
@@ -1116,6 +1182,11 @@ void CWheelBoard::SendConstantForce(INT8 val)
 {
   if (val == m_lastConstForce)
     return;
+  if (m_enhanced)   // (kept for the end of the race)
+  {
+    m_lastConstForce = val;
+    return;
+  }
   /*
   if (val > 0)
   {
@@ -1148,6 +1219,11 @@ void CWheelBoard::SendSelfCenter(UINT8 val)
 {
   if (val == m_lastSelfCenter)
     return;
+  if (m_enhanced)
+  {
+    m_lastSelfCenter = val;
+    return;
+  }
   /*
   if (val == 0)
     DebugLog(">> Stop Self-Center\n");
@@ -1169,6 +1245,11 @@ void CWheelBoard::SendFriction(UINT8 val)
 {
   if (val == m_lastFriction)
     return;
+  if (m_enhanced)
+  {
+    m_lastFriction = val;
+    return;
+  }
   /*
   if (val == 0)
     DebugLog(">> Stop Friction\n");
@@ -1188,6 +1269,11 @@ void CWheelBoard::SendVibrate(UINT8 val)
 {
   if (val == m_lastVibrate)
     return;
+  if (m_enhanced)
+  {
+    m_lastVibrate = val;
+    return;
+  }
   /*
   if (val == 0)
     DebugLog(">> Stop Vibrate\n");
@@ -1207,6 +1293,11 @@ void CWheelBoard::SendDamper(UINT8 val)
 {
   if (val == m_lastDamper)
     return;
+  if (m_enhanced)
+  {
+    m_lastDamper = val;
+    return;
+  }
 
   ForceFeedbackCmd ffCmd;
   ffCmd.id = FFDamper;
@@ -1299,6 +1390,9 @@ CWheelBoard::CWheelBoard(const Util::Config::Node &config)
   m_lastFriction = 0;
   m_lastVibrate = 0;
   m_lastDamper = 0;
+  m_enhanced = false;
+  m_enhancedForce = NAN;
+  m_enhancedDamper = -1;
 
   // The program's sine table (its positive half, 80 at the peak): 128 sin(pi i / 128), its integer part, exactly
   for (int i = 0; i < 128; i++)

@@ -238,6 +238,7 @@ SRC_FILES = \
 	Src/Model3/NetBoardLink.cpp \
 	Src/Model3/SimNetBoard.cpp \
 	Src/Model3/Srally2Forest.cpp \
+	Src/Model3/Srally2Ffb.cpp \
 	$(PLATFORM_SRC_FILES)
 
 ifeq (,$(findstring -DSUPERMODEL_OSX,$(PLATFORM_CXXFLAGS)))

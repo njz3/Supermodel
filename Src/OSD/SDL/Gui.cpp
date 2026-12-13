@@ -500,6 +500,27 @@ static void StorePerGameSettings(PerGameState& pg, Util::Config::Node& fullConfi
     }
 }
 
+// A checkbox's value as the page shows it (ticked or not, before Save)
+static bool ShownBool(Util::Config::Node& config, const char* key, bool fallback)
+{
+    const Util::Config::Node* node = config.TryGet(key);
+    if (node == nullptr || !node->Exists() || !node->GetValue() || !node->GetValue()->GetValueRange()) {
+        return fallback;
+    }
+    const bool* b = std::get_if<bool>(&node->GetValue()->GetValueRange()->tempValue);
+    return b ? *b : fallback;
+}
+
+// Settings that do nothing unless another is ticked: greyed out, as the in-game menu has them (Sega Rally 2's
+// ENHANCED force feedback: its strengths with FFBEnhanced, ENHANCED PLUS's with FFBEnhancedPlus)
+static bool SettingInactive(Util::Config::Node& config, const std::string& key)
+{
+    if (key.rfind("FFBEnhancedPlus", 0) == 0 && key != "FFBEnhancedPlus" && !ShownBool(config, "FFBEnhancedPlus", false)) {
+        return true;
+    }
+    return key.rfind("FFBEnhanced", 0) == 0 && key != "FFBEnhanced" && !ShownBool(config, "FFBEnhanced", true);
+}
+
 static void CreateControls(Util::Config::Node& config, const std::string& group)
 {
     for (auto it = config.begin(); it != config.end(); ++it)
@@ -517,6 +538,7 @@ static void CreateControls(Util::Config::Node& config, const std::string& group)
 
                     if (vRange->GetGroup() == group) {
 
+                        ImGui::BeginDisabled(SettingInactive(config, key));
                         auto index = vRange->GetIndex();
                         auto& list = vRange->GetList();
 
@@ -598,6 +620,7 @@ static void CreateControls(Util::Config::Node& config, const std::string& group)
                             ImGui::SameLine();
                             ImGui::TextDisabled("(%s)", vRange->GetNote().c_str());
                         }
+                        ImGui::EndDisabled();
                     }
                 }
             }
