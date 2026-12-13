@@ -686,6 +686,19 @@ bool CNew3D::DrawModel(UINT32 modelAddr)
 	m->scale			= m_nodeAttribs.currentModelScale;
 	m->alpha			= m_nodeAttribs.currentModelAlpha;
 
+	// The same model again, drawn just as the one before: every pixel would come out the same, so once is enough. Le Mans
+	// 24 draws a car 16 times at the eye for about 12 seconds at boot, all but hidden by its 2D screen: 14 screens of
+	// pixels, 180 ms a frame on an Intel HD 4600
+	if (cached && m_nodes.back().models.size() >= 2) {
+		const Model& last = *(m - 1);
+		if (last.meshes == m->meshes && std::equal(std::begin(m->modelMat), std::end(m->modelMat), last.modelMat) &&
+			last.textureOffsetX == m->textureOffsetX && last.textureOffsetY == m->textureOffsetY && last.page == m->page &&
+			last.scale == m->scale && last.alpha == m->alpha) {
+			m_nodes.back().models.pop_back();
+			return true;
+		}
+	}
+
 	if (!cached) {
 		const size_t romVerts = m_polyBufferRom.size();
 
