@@ -40,6 +40,10 @@
 
 // The output connection opened again at most this often
 static constexpr uint32_t RECONNECT_MS = 1000;
+// The init command's link timer (58 fps * 4 s), and what a slave leaves of it
+// before it asks a running ring for a new link: its game must set the role first
+static constexpr uint16_t LINK_TIMER = 0xe8;
+static constexpr uint16_t ASK_TIMER = LINK_TIMER - 16;
 // Milliseconds on a steady clock (CThread::GetTicks() before upstream removed CThread)
 static uint32_t TicksMS()
 {
@@ -116,6 +120,7 @@ void CModel2Comm::Reset()
   m_linkAlive = 0;
   m_linkTimer = 0;
   m_zfgDelay = 0;
+  m_relinking = false;
   m_loopback.clear();
 }
 
@@ -137,7 +142,8 @@ void CModel2Comm::WriteCN(uint8_t data)
     m_linkID = 0;
     m_linkAlive = 0;
     m_linkCount = 0;
-    m_linkTimer = 0xe8;   // 58 fps * 4 s
+    m_linkTimer = LINK_TIMER;
+    m_relinking = false;
     memset(m_shared, 0, sizeof(m_shared));
     m_shared[0x01] = 0x02;
     // frame size 0E00
@@ -188,7 +194,12 @@ void CModel2Comm::Tick()
 
     if (LinesOpen())
     {
-      m_zfg ^= 1;
+      // The game counts its time by the flip gate, from here on: Daytona USA's
+      // slave needs the link within 335 flips, and the master's takes 453
+      // frames from its start. A slave's time stands still until the link, as
+      // before the lines are open, so that it can start long before the master
+      if (!m_link || isMaster)
+        m_zfg ^= 1;
 
       recv = ReadFrame(dataSize);
       while (recv > 0)
@@ -234,6 +245,14 @@ void CModel2Comm::Tick()
           m_shared[2] = m_linkID;
           m_shared[3] = m_linkCount;
         }
+        else if (idx == 0xfc && !isMaster)
+        {
+          // FC: the ring runs without this board, which was started again: it
+          // passes the vsync on, marked, for the master to link the ring again
+          if (m_linkTimer <= ASK_TIMER)
+            m_buffer0[1] = 0x00;
+          SendFrame(dataSize);
+        }
 
         recv = m_linkAlive == 0 ? ReadFrame(dataSize) : 0;
       }
@@ -265,6 +284,8 @@ void CModel2Comm::Tick()
         else if (m_linkTimer > 1)
           m_linkTimer--;
       }
+      else if (m_linkAlive == 0 && m_linkTimer > ASK_TIMER)
+        m_linkTimer--;
     }
   }
 
@@ -295,7 +316,11 @@ void CModel2Comm::Tick()
           m_linkTimer = 0;
           if (!isMaster)
             SendFrame(dataSize);
+          else if (m_buffer0[1] == 0x00)
+            AskRelink(dataSize);
         }
+        else
+          Relink(isMaster, isSlave, dataSize);
         recv = ReadFrame(dataSize);
       }
     } while (m_linkTimer == 1 && m_linkAlive == 1);
@@ -358,10 +383,64 @@ void CModel2Comm::ReadFGLink()
         m_linkTimer = 0;
         if (!isMaster)
           SendFrame(dataSize);
+        else if (m_buffer0[1] == 0x00)
+          AskRelink(dataSize);
       }
+      else
+        Relink(isMaster, isSlave, dataSize);
       recv = ReadFrame(dataSize);
     }
   } while (m_linkTimer == 1 && m_linkAlive == 1);
+}
+
+// The master: a board of the running ring is not linked, its game started it
+// again (after the test menu, or a link given up). The link frames go round
+// once more; the other games see no change
+void CModel2Comm::AskRelink(int dataSize)
+{
+  if (m_relinking)
+    return;
+  InfoLog("Model 2 communication board: a machine was started again, linking it.");
+  m_relinking = true;
+  m_buffer0[0] = 0xff;
+  m_buffer0[1] = 0x01;
+  m_buffer0[2] = 0x00;
+  SendFrame(dataSize);
+}
+
+// FF and FE on a ring that runs (see Tick() for a ring that does not)
+void CModel2Comm::Relink(bool isMaster, bool isSlave, int dataSize)
+{
+  uint8_t idx = m_buffer0[0];
+  if (idx == 0xff)
+  {
+    if (isMaster)
+    {
+      if (!m_relinking)
+        return;   // one more of the first link's
+      m_linkCount = m_buffer0[1];
+      m_buffer0[0] = 0xfe;
+      m_buffer0[2] = m_linkCount;
+    }
+    else if (isSlave)
+      m_buffer0[1]++;
+    SendFrame(dataSize);
+  }
+  else if (idx == 0xfe)
+  {
+    if (isMaster)
+      m_relinking = false;
+    else
+    {
+      m_linkID = isSlave ? m_buffer0[1] : 0;
+      m_linkCount = m_buffer0[2];
+      if (isSlave)
+        m_buffer0[1]--;
+      SendFrame(dataSize);
+    }
+    m_shared[2] = m_linkID;
+    m_shared[3] = m_linkCount;
+  }
 }
 
 // One frame into m_buffer0: its size, or 0 if there is none (wait: until one

@@ -29,7 +29,9 @@
  *
  *    FF id count   link setup from the master; each slave takes the next id
  *    FE id count   link established
- *    FC            vsync, from the master once per frame
+ *    FC 1          vsync, from the master once per frame; FC 0 comes back to
+ *                  the master if a board is not linked: it links the ring again
+ *                  (not in MAME)
  *    id data...    one cabinet's part of the ring buffer (shared memory
  *                  2000-), which each cabinet copies to frame offset (1C0)
  *
@@ -94,6 +96,8 @@ private:
   int  ReadFrame(int dataSize, bool wait = false);
   void SendData(uint8_t frameType, int frameStart, int frameSize, int dataSize);
   void SendFrame(int dataSize);
+  void AskRelink(int dataSize);
+  void Relink(bool isMaster, bool isSlave, int dataSize);
   bool LinesOpen() const;
   void ConnectProc();
 
@@ -110,6 +114,7 @@ private:
   uint8_t  m_linkID = 0;
   uint8_t  m_linkCount = 0;
   uint8_t  m_zfgDelay = 0;
+  bool     m_relinking = false;   // the master: link frames sent round a running ring
 
   // Linked to itself: the frames sent, received at the next read
   std::deque<std::vector<uint8_t>> m_loopback;
