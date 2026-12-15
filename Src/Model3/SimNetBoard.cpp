@@ -127,7 +127,9 @@ void CSimNetBoard::RunFrame(void)
 		break;
 
 	case State::init:
-		memset(CommRAM, 0, 0x20000);
+		// both banks. Not from CommRAM: after a link it is the second bank half of the time, and the board's RAM comes next
+		// (the game's role would be cleared, a slave would take itself for the master)
+		memset(Buffer, 0, 0x20000);
 		if (m_gameType == GameType::one)
 		{
 			if (m_status0 & 0x8000)				// has main board changed this register?
@@ -157,6 +159,14 @@ void CSimNetBoard::RunFrame(void)
 	case State::testing:
 		if (m_gameType == GameType::one)
 			m_status0 += 1; // type 1 games require this to be incremented every frame
+
+		// another machine left before the link was made (a slave only listens here, so nothing else would tell it): the
+		// connections are made again, or the ring stays incomplete
+		if (m_connected && !m_link->Connected())
+		{
+			InfoLog("Network board: a machine left before the link was made.");
+			m_connected = false;
+		}
 
 		if (!m_connected)
 		{
@@ -463,9 +473,8 @@ void CSimNetBoard::Flush(void)
 		;
 }
 
-// The size of each machine's data, which the game writes in the board's RAM. A game restarting its board after a
-// broken link may not write it again (its RAM then reads 0): it is the game's, the same on every machine, so the one
-// of the previous link is kept
+// The size of each machine's data, which the game writes in the board's RAM. It is the game's, the same on every
+// machine: if it reads 0, the one of the previous link is kept
 void CSimNetBoard::SetSegmentSize(uint16_t size)
 {
 	if (size)
