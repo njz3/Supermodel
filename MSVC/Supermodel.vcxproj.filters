@@ -263,9 +263,6 @@
     <ClCompile Include="..\Src\Model1\Model1Geometrizer.cpp">
       <Filter>Source Files\Model1</Filter>
     </ClCompile>
-    <ClCompile Include="..\Src\Model1\Model1Outputs.cpp">
-      <Filter>Source Files\Model1</Filter>
-    </ClCompile>
     <ClCompile Include="..\Src\Model1\Model1Tilemap.cpp">
       <Filter>Source Files\Model1</Filter>
     </ClCompile>
@@ -347,16 +344,7 @@
     <ClCompile Include="..\Src\Model2\Model2Comm.cpp">
       <Filter>Source Files\Model2</Filter>
     </ClCompile>
-    <ClCompile Include="..\Src\Model2\ClutchProgramSim.cpp">
-      <Filter>Source Files\Model2</Filter>
-    </ClCompile>
     <ClCompile Include="..\Src\Model2\Model2DriveBoard.cpp">
-      <Filter>Source Files\Model2</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Src\Model2\Model2Outputs.cpp">
-      <Filter>Source Files\Model2</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Src\Model2\Model2WideScreen.cpp">
       <Filter>Source Files\Model2</Filter>
     </ClCompile>
     <ClCompile Include="..\Src\Model2\Sega315_5838.cpp">
@@ -560,9 +548,6 @@
     <ClCompile Include="..\Src\Util\Format.cpp">
       <Filter>Source Files\Util</Filter>
     </ClCompile>
-    <ClCompile Include="..\Src\RomPatches.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="..\Src\Graphics\New3D\R3DFloat.cpp">
       <Filter>Source Files\Graphics\New</Filter>
     </ClCompile>
@@ -570,6 +555,9 @@
       <Filter>Source Files\Pkgs</Filter>
     </ClCompile>
     <ClCompile Include="..\Src\OSD\ConsoleInput.cpp">
+      <Filter>Source Files\OSD</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Src\OSD\RefreshRate.cpp">
       <Filter>Source Files\OSD</Filter>
     </ClCompile>
     <ClCompile Include="..\Src\OSD\Logger.cpp">
@@ -644,12 +632,6 @@
     <ClCompile Include="..\Src\Model3\SimNetBoard.cpp">
       <Filter>Source Files\Model3</Filter>
     </ClCompile>
-    <ClCompile Include="..\Src\Model3\Srally2Forest.cpp">
-      <Filter>Source Files\Model3</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Src\Model3\Srally2Ffb.cpp">
-      <Filter>Source Files\Model3</Filter>
-    </ClCompile>
     <ClCompile Include="..\Src\OSD\SDL\Crosshair.cpp">
       <Filter>Source Files\OSD\SDL</Filter>
     </ClCompile>
@@ -688,6 +670,27 @@
     </ClCompile>
     <ClCompile Include="..\Src\Model3\DriveBoard\Z80CTC.cpp">
       <Filter>Source Files\Model3\DriveBoard</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Src\Model1\Model1Outputs.cpp">
+      <Filter>Source Files\Model1</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Src\Model2\ClutchProgramSim.cpp">
+      <Filter>Source Files\Model2</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Src\Model2\Model2Outputs.cpp">
+      <Filter>Source Files\Model2</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Src\Model2\Model2WideScreen.cpp">
+      <Filter>Source Files\Model2</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Src\RomPatches.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Src\Model3\Srally2Forest.cpp">
+      <Filter>Source Files\Model3</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Src\Model3\Srally2Ffb.cpp">
+      <Filter>Source Files\Model3</Filter>
     </ClCompile>
     <ClCompile Include="..\Src\OSD\WriteDirectory.cpp">
       <Filter>Source Files\OSD</Filter>
@@ -829,9 +832,6 @@
     <ClInclude Include="..\Src\Model1\Model1Geometrizer.h">
       <Filter>Header Files\Model1</Filter>
     </ClInclude>
-    <ClInclude Include="..\Src\Model1\Model1Outputs.h">
-      <Filter>Header Files\Model1</Filter>
-    </ClInclude>
     <ClInclude Include="..\Src\Model1\Model1Geometry.h">
       <Filter>Header Files\Model1</Filter>
     </ClInclude>
@@ -892,12 +892,6 @@
     <ClInclude Include="..\Src\Sound\MultiPCM.h">
       <Filter>Header Files\Sound</Filter>
     </ClInclude>
-    <ClInclude Include="..\Src\Graphics\Model1Render.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Src\Graphics\System32Render.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="..\Src\Pkgs\ymfm\ymfm.h">
       <Filter>Header Files\Pkgs</Filter>
     </ClInclude>
@@ -937,16 +931,7 @@
     <ClInclude Include="..\Src\Model2\Model2Comm.h">
       <Filter>Header Files\Model2</Filter>
     </ClInclude>
-    <ClInclude Include="..\Src\Model2\ClutchProgramSim.h">
-      <Filter>Header Files\Model2</Filter>
-    </ClInclude>
     <ClInclude Include="..\Src\Model2\Model2DriveBoard.h">
-      <Filter>Header Files\Model2</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Src\Model2\Model2Outputs.h">
-      <Filter>Header Files\Model2</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Src\Model2\Model2WideScreen.h">
       <Filter>Header Files\Model2</Filter>
     </ClInclude>
     <ClInclude Include="..\Src\Model2\Sega315_5838.h">
@@ -998,6 +983,9 @@
       <Filter>Header Files\OSD</Filter>
     </ClInclude>
     <ClInclude Include="..\Src\OSD\ConsoleInput.h">
+      <Filter>Header Files\OSD</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\OSD\RefreshRate.h">
       <Filter>Header Files\OSD</Filter>
     </ClInclude>
     <ClInclude Include="..\Src\OSD\Logger.h">
@@ -1126,9 +1114,6 @@
     <ClInclude Include="..\Src\Util\Format.h">
       <Filter>Header Files\Util</Filter>
     </ClInclude>
-    <ClInclude Include="..\Src\RomPatches.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="..\Src\Util\BMPFile.h">
       <Filter>Header Files\Util</Filter>
     </ClInclude>
@@ -1196,18 +1181,6 @@
       <Filter>Header Files\Model3</Filter>
     </ClInclude>
     <ClInclude Include="..\Src\Model3\SimNetBoard.h">
-      <Filter>Header Files\Model3</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Src\Model3\GamePatches.h">
-      <Filter>Header Files\Model3</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Src\Model3\Srally2Forest.h">
-      <Filter>Header Files\Model3</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Src\Model3\Srally2Ffb.h">
-      <Filter>Header Files\Model3</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Src\Model3\Srally2ForestPhoto.h">
       <Filter>Header Files\Model3</Filter>
     </ClInclude>
     <ClInclude Include="..\Src\Network\NetProtocol.h">
@@ -1339,6 +1312,39 @@
     <ClInclude Include="..\Src\Model3\DriveBoard\Z80CTC.h">
       <Filter>Header Files\Model3\DriveBoard</Filter>
     </ClInclude>
+    <ClInclude Include="..\Src\Graphics\System32Render.h">
+      <Filter>Header Files\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\Graphics\Model1Render.h">
+      <Filter>Header Files\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\Model1\Model1Outputs.h">
+      <Filter>Header Files\Model1</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\Model2\ClutchProgramSim.h">
+      <Filter>Header Files\Model2</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\Model2\Model2Outputs.h">
+      <Filter>Header Files\Model2</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\Model2\Model2WideScreen.h">
+      <Filter>Header Files\Model2</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\RomPatches.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\Model3\GamePatches.h">
+      <Filter>Header Files\Model3</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\Model3\Srally2Forest.h">
+      <Filter>Header Files\Model3</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\Model3\Srally2Ffb.h">
+      <Filter>Header Files\Model3</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\Model3\Srally2ForestPhoto.h">
+      <Filter>Header Files\Model3</Filter>
+    </ClInclude>
     <ClInclude Include="..\Src\Model3\DriveBoard\ServoProgramSim.h">
       <Filter>Header Files\Model3\DriveBoard</Filter>
     </ClInclude>
@@ -1363,4 +1369,10 @@
       <Filter>Source Files\Debugger</Filter>
     </CustomBuild>
   </ItemGroup>
-</Project>
+  <ItemGroup>
+    <ResourceCompile Include="Supermodel.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="..\Resources\supermodel.ico" />
+  </ItemGroup>
+</Project>

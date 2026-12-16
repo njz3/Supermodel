@@ -35,6 +35,7 @@
 #include "Main.h"
 #include "Version.h"
 #include "OSD/Outputs.h"
+#include "OSD/RefreshRate.h"
 #include "Model1/Model1Outputs.h"
 #include "Model2/Model2Outputs.h"
 #include "Graphics/AspectRatio.h"
@@ -2418,7 +2419,11 @@ namespace GameMenu
     ImGui::Separator();
     bool throttle = config["Throttle"].ValueAsDefault<bool>(true);
     char limit[64];
-    snprintf(limit, sizeof(limit), "Limit the frame rate (%.3f Hz)", std::abs(config["RefreshRate"].ValueAsDefault<float>(57.524f)));
+    float refreshRate = config["RefreshRate"].ValueAsDefault<float>(RefreshRate::DEFAULT_HZ);
+    if (refreshRate == RefreshRate::NATIVE)
+      snprintf(limit, sizeof(limit), "Limit the frame rate (the system's own)");
+    else
+      snprintf(limit, sizeof(limit), "Limit the frame rate (%.3f Hz)", std::abs(refreshRate));
     if (ImGui::Checkbox(limit, &throttle))
       config.Set("Throttle", throttle);
     bool vsync = config["VSync"].ValueAsDefault<bool>(true);

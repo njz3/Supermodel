@@ -205,6 +205,7 @@ SRC_FILES = \
 	Src/OSD/SDL/Agent.cpp \
 	Src/OSD/SDL/Crosshair.cpp \
 	Src/OSD/Outputs.cpp \
+	Src/OSD/RefreshRate.cpp \
 	Src/Sound/MPEG/MpegAudio.cpp \
 	Src/Model3/Crypto.cpp \
 	Src/OSD/Logger.cpp \
