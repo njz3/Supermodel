@@ -35,6 +35,7 @@
 #include "OSD/Thread.h"
 #include <algorithm>
 #include <chrono>
+#include <climits>
 #include <cstring>
 #include <thread>
 
@@ -48,6 +49,10 @@ static constexpr unsigned SILENCE_TICKS = 10 * 58;
 static constexpr unsigned ALONE_SEND_TICKS = 29;
 // The master's link frames sent again if they have not come round (vblanks)
 static constexpr unsigned RELINK_TICKS = 2 * 58;
+// The flips of the gate before the link: with the lines closed, and a slave's in all (as many as the master's link
+// timer takes: started together, the slave sees what it does in MAME)
+static constexpr unsigned CLOSED_FLIPS = 8;
+static constexpr unsigned SLAVE_FLIPS = LINK_TIMER;
 
 CModel2Comm::CModel2Comm() :
     m_shared{},
@@ -140,6 +145,7 @@ void CModel2Comm::WriteCN(uint8_t data)
     m_linkAlive = 0;
     m_linkCount = 0;
     m_linkTimer = LINK_TIMER;
+    m_flips = 0;
     m_relinking = false;
     m_alone = false;
     m_silence = 0;
@@ -191,15 +197,21 @@ void CModel2Comm::Tick()
     m_shared[2] = 0xff;
     m_shared[3] = 0xff;
 
+    // The game counts its time by the flip gate. Daytona USA's slave needs the
+    // link within 335 flips, and the master's takes 453 frames from its start:
+    // the time stands still after some flips, until the lines are open, and a
+    // slave's until the link, so that it can start long before the master. It
+    // cannot stand still from the start: Sega Touring Car and Over Rev wait for
+    // a flip before they choose their role, and Indy 500's slave for more
+    unsigned flips = !LinesOpen() ? CLOSED_FLIPS : !m_link || isMaster ? UINT_MAX : SLAVE_FLIPS;
+    if (m_flips < flips)
+    {
+      m_flips++;
+      m_zfg ^= 1;
+    }
+
     if (LinesOpen())
     {
-      // The game counts its time by the flip gate, from here on: Daytona USA's
-      // slave needs the link within 335 flips, and the master's takes 453
-      // frames from its start. A slave's time stands still until the link, as
-      // before the lines are open, so that it can start long before the master
-      if (!m_link || isMaster)
-        m_zfg ^= 1;
-
       recv = ReadFrame(dataSize);
       while (recv > 0)
       {
@@ -292,6 +304,7 @@ void CModel2Comm::Tick()
   if (m_linkAlive == 1)
   {
     m_relinkTicks++;
+    m_roundRead = false;
     ReadRing();
 
     // a machine has left: this one's game goes on without it (it would wait for
@@ -353,9 +366,15 @@ void CModel2Comm::ReadFGLink()
     ReadRing();
 }
 
-// The linked ring's frames that have arrived (frame sync: up to the vsync)
+// The linked ring's frames that have arrived, one round (data and vsync) for a
+// vblank (frame sync: up to the vsync). Indy 500 counts the other machine's
+// frames: none for a vblank, then two for the next, are errors, and after some
+// thirty of them it links again. One more round may wait for the next vblank
 void CModel2Comm::ReadRing()
 {
+  if (m_roundRead)
+    return;
+  bool data = false;
   int frameStart = 0x2000;
   int frameSize = std::min((m_shared[0x13] << 8) | m_shared[0x12], 0x1000);
   int frameOffset = (frameStart | (m_shared[0x15] << 8) | m_shared[0x14]) & 0x3fff;
@@ -378,6 +397,7 @@ void CModel2Comm::ReadRing()
         for (int j = 0; j < frameSize; j++)
           m_shared[(frameOffset + j) & 0x3fff] = m_buffer0[1 + j];
         m_zfg ^= 1;
+        data = true;
         m_silence = 0;
         Rejoin();
         if (isSlave)
@@ -395,6 +415,11 @@ void CModel2Comm::ReadRing()
           AskRelink(dataSize);
         else
           Rejoin();   // it went round linked boards only
+        if (data && RoundsWaiting() <= 1)
+        {
+          m_roundRead = true;
+          break;
+        }
       }
       else
         Relink(isMaster, isSlave, dataSize);
@@ -478,6 +503,19 @@ void CModel2Comm::Relink(bool isMaster, bool isSlave, int dataSize)
   }
 }
 
+// The whole rounds that have arrived and are not read
+unsigned CModel2Comm::RoundsWaiting()
+{
+  while (m_link && m_connected && m_link->CheckDataAvailable())
+  {
+    // (an empty one: a machine alone, trying its connection)
+    std::vector<uint8_t> &frame = m_link->Receive();
+    if (!frame.empty())
+      m_arrived.push_back(std::move(frame));
+  }
+  return (unsigned) std::count_if(m_arrived.begin(), m_arrived.end(), [](const std::vector<uint8_t> &frame) { return frame[0] == 0xfc; });
+}
+
 // One frame into m_buffer0: its size, or 0 if there is none (wait: until one
 // arrives or the ring is cut)
 int CModel2Comm::ReadFrame(int dataSize, bool wait)
@@ -491,13 +529,19 @@ int CModel2Comm::ReadFrame(int dataSize, bool wait)
     memcpy(m_buffer0, frame.data(), std::min<size_t>(frame.size(), sizeof(m_buffer0)));
     return (int) frame.size();
   }
-  if (wait && (!m_connected || !m_link->WaitForData(SILENCE_TICKS * 1000 / 58)))
-    GoAlone();    // nothing to wait for
-  if (!m_connected || !m_link->CheckDataAvailable())
+  if (!m_connected)
+    m_arrived.clear();
+  RoundsWaiting();
+  if (m_arrived.empty() && wait)
+  {
+    if (!m_connected || !m_link->WaitForData(SILENCE_TICKS * 1000 / 58))
+      GoAlone();    // nothing to wait for
+    RoundsWaiting();
+  }
+  if (m_arrived.empty())
     return 0;
-  std::vector<uint8_t> &frame = m_link->Receive();
-  if (frame.empty())
-    return 0;     // a machine alone, trying its connection
+  std::vector<uint8_t> frame = std::move(m_arrived.front());
+  m_arrived.pop_front();
   memcpy(m_buffer0, frame.data(), std::min<size_t>(frame.size(), sizeof(m_buffer0)));
   (void) dataSize;
   return (int) frame.size();

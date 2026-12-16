@@ -102,6 +102,7 @@ private:
   void ReadRing();
   void GoAlone();
   void Rejoin();
+  unsigned RoundsWaiting();
   int  ReadFrame(int dataSize, bool wait = false);
   void SendData(uint8_t frameType, int frameStart, int frameSize, int dataSize);
   void SendFrame(int dataSize);
@@ -123,17 +124,20 @@ private:
   uint8_t  m_linkID = 0;
   uint8_t  m_linkCount = 0;
   uint8_t  m_zfgDelay = 0;
+  unsigned m_flips = 0;           // of the gate, since the init command
   bool     m_relinking = false;   // the master: link frames sent round a running ring
   unsigned m_relinkTicks = 0;     // since they were sent
   bool     m_alone = false;       // linked, but the ring is cut
   unsigned m_aloneTicks = 0;
   unsigned m_silence = 0;         // vblanks since the last data from the ring
+  bool     m_roundRead = false;   // the ring's round for this vblank
 
   // Linked to itself: the frames sent, received at the next read
   std::deque<std::vector<uint8_t>> m_loopback;
 
   // Linked to other machines
   std::unique_ptr<CNetBoardLink> m_link;
+  std::deque<std::vector<uint8_t>> m_arrived;
   std::thread m_connectThread;
   std::atomic_bool m_connected = false;
   std::atomic_bool m_quit = false;
