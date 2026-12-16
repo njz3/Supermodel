@@ -142,7 +142,7 @@ protected:
 
 	void StopDamperforce(int joyNum);
 
-	void VibrationEffect(float strength, int joyNum);
+	void VibrationEffect(float strength, int joyNum, float hz = 0.0f);
 
 	void ConstantForceEffect(float force, int dir, int length, int joyNum);
 

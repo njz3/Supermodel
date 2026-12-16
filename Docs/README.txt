@@ -2296,11 +2296,17 @@ All settings are case sensitive.
                     one front wheel kicking the wheel to its side.  On a
                     landing, a front wheel down first kicks the wheel to its
                     side, and a nose-first landing thumps harder (with
-                    Impacts).  false: ENHANCED as it is.  Strengths:
-                    FFBEnhancedPlusSlope, FFBEnhancedPlusLoad and
-                    FFBEnhancedPlusKicks, percent, 50 by default (the side
-                    slope, the load, the kicks under one wheel); "PLUS:"
-                    sliders in the menu.  The
+                    Impacts).  Sliding on tarmac (asphalt or concrete), the
+                    tyres judder, from a 5 degree slide, full from 16,
+                    fading out as the car turns backwards, growing with
+                    speed to full at 200 km/h, 40% lifting off,
+                    full floored, as the Sega Rally 1 FFB mod's.
+                    false: ENHANCED as it is.  Strengths:
+                    FFBEnhancedPlusSlope, FFBEnhancedPlusLoad,
+                    FFBEnhancedPlusKicks and FFBEnhancedPlusSlide, percent,
+                    50 by default (the side slope, the load, the kicks under
+                    one wheel, the tarmac slide's judder); "PLUS:" sliders
+                    in the menu.  The
                     game simulates no drivetrain (its four wheel speeds are
                     one) and moves no weight under braking, so there is
                     nothing of either.  Applied at once.
@@ -2331,6 +2337,189 @@ All settings are case sensitive.
                     ForceFeedbackGain and the limits per effect apply after
                     them.  SR2_FFB_LOG=1 (environment) prints the force's
                     parts every frame of a race.
+
+    ----------------
+
+    Name:           FFBSrallyc
+
+    Argument:       Boolean (false by default).  Command line:
+                    -ffb-srallyc-enhanced, -no-ffb-srallyc-enhanced.
+
+    Description:    Sega Rally Championship (srallyc and its clones) only:
+                    ENHANCED, effects added to the drive board's own force from
+                    the game's RAM, as the Sega Rally PC port's FFB extras
+                    mod has them.  A thud on landing a jump (8 frames or more
+                    in the air), stronger the faster the car falls; the same
+                    thud on a wall hit (the game's wall flag or crash sound),
+                    away from the side hit, then a scrape while the car
+                    grinds along it; a thud on a rival's contact, from the
+                    game's own push on your car (its crash sound a backup),
+                    away from the rival, then a rub and the shove (the wheel
+                    pulled the way the rival pushes) while it leans on you;
+                    stones on dirt (knocks, and a gravel buzz the wheel
+                    plays itself, 30 Hz rolling, up to 48 Hz and stronger
+                    sliding), a drag and squelch in mud (Lakeside's ground
+                    too), a hum on grass (23 and 37 Hz), a
+                    judder on tarmac only while the car slides, nothing on
+                    Mountain's dirt slopes; a push and back at each gear
+                    change; the board's force lightened in the air.  Only in
+                    a race (not the attract mode, the menus or after game
+                    over).  Worked out once a frame: the force's textures
+                    are at most 30 Hz, the buzz and the hum (the wheel's
+                    vibration effect, its limit per effect applying) are
+                    played by the wheel at their own frequencies.  false: the
+                    drive board's force alone.  Set
+                    in the settings menu's Force feedback page ("Sega Rally:
+                    ENHANCED"); applied at once.
+
+    ----------------
+
+    Name:           FFBSrallycLanding, FFBSrallycWallHit,
+                    FFBSrallycWallScrape, FFBSrallycCarHit, FFBSrallycCarRub,
+                    FFBSrallycCarShove, FFBSrallycGearShift,
+                    FFBSrallycStones, FFBSrallycGravel, FFBSrallycMud,
+                    FFBSrallycGrass, FFBSrallycJudder, FFBSrallycAir,
+                    FFBSrallycGameForce
+
+    Argument:       Integers, percent of the full force: 200, 140, 30, 160,
+                    12, 40, 70, 55, 50, 35, 40, 25, 25 and 100 by default
+                    (landings, hits, gear shift and the game force up to 300
+                    or 200, the rest 100).
+
+    Description:    FFBSrallyc's strengths, the PC mod's ffb_extras.ini values
+                    (landing, wall_hit, car_hit, car_rub, gear_shift, the
+                    surfaces' and air_weight); the wall scrape and the car
+                    shove and the gravel buzz are new.  FFBSrallycAir: the
+                    board's force in the air, in percent of its own.
+                    FFBSrallycGameForce: the board's own force in a race, in
+                    percent (more makes up for the textures over it).  The
+                    mud's drag holds only against turning away from the
+                    centre, not the game's centring.
+                    ForceFeedbackGain and the limits per effect apply after
+                    them.  SRALLYC_FFB_LOG=1 (environment) prints the parts
+                    every frame of a race; SUPERMODEL_FFB_LOG=FILE (any Model
+                    2 drive board) writes each frame's force, and each
+                    command sent to the wheel, to FILE.
+
+    ----------------
+
+    Name:           FFBScud
+
+    Argument:       Boolean (false by default).  Command line:
+                    -ffb-scud-enhanced, -no-ffb-scud-enhanced.
+
+    Description:    Scud Race (scud and scudau) only: ENHANCED, effects added
+                    to the drive board's own force during a race, from the
+                    player's car in the game's RAM: a pull the way the car
+                    slides (counter-steer), growing with the slide angle, on
+                    top of the game's own slide (never lighter), and the
+                    tyres juddering while they slide, either way (a square
+                    wave in the force, as the Sega Rally 1 FFB mod's: from a
+                    3 degree slide, full from 8; growing with speed from
+                    100 km/h to full at 300; lifting off, at 40%; none in
+                    the air); a thud on
+                    car and wall hits, the way the car was knocked (a car's
+                    found from the rivals' places and the car's jolt: the
+                    game gives car contact no impact); a scrape while
+                    touching a wall; a shove (a pull away) and a rub (a
+                    rumble) from a rival
+                    alongside; a push
+                    at each gear change; a thump landing from a jump (the
+                    car in the air found by its falling at gravity); grass (a hum), the rough gutter by
+                    the walls (a rumble) and the orange run-off (a buzz)
+                    under the wheels, growing with speed.  The hum, the rumble
+                    and the buzz are the wheel's vibration effect, played
+                    at their own frequencies.  false: the drive board's force
+                    alone.  Set in the settings menu's Force feedback page
+                    ("Scud Race: ENHANCED"); applied at once.
+
+    ----------------
+
+    Name:           FFBScudDrift, FFBScudScrub, FFBScudCarHit,
+                    FFBScudWallHit, FFBScudWallScrape, FFBScudCarShove,
+                    FFBScudCarRub, FFBScudGearShift, FFBScudLanding,
+                    FFBScudGrass, FFBScudGutter, FFBScudRunoff,
+                    FFBScudGameForce, FFBScudSpring, FFBScudGameRumble
+
+    Argument:       Integers, percent of the full force: 100, 50, 150, 110,
+                    35, 40, 30, 50, 100, 45, 50, 40, 100, 100 and 100
+                    by default (the hits, the gear shift, the landings, the game force and its spring up
+                    to 200, the rest 100).
+
+    Description:    FFBScud's strengths.  FFBScudGameForce: the board's
+                    torque (its slides and pushes) in a race, in percent,
+                    set to 0 when ENHANCED is ticked in the menu (the drift
+                    taking its place; raised again to mix the two);
+                    FFBScudCarShove and FFBScudCarRub: a rival alongside as
+                    a pull or as a rumble (0 either for the other alone);
+                    FFBScudSpring: its centring spring (faded in and out
+                    over a third of a second: the game cuts it as a drift
+                    starts, which kicked the wheel); FFBScudGameRumble:
+                    its own fixed-interval rumble (0 leaves the surfaces to
+                    ENHANCED).  ForceFeedbackGain and the limits per effect
+                    apply after them.  SCUD_FFB_LOG=1 (environment) prints
+                    the parts every frame of a race.
+
+    ----------------
+
+    Name:           FFBDirt
+
+    Argument:       Boolean (false by default).  Command line:
+                    -ffb-dirt-enhanced, -no-ffb-dirt-enhanced.
+
+    Description:    Dirt Devils (dirtdvls and its versions) only: ENHANCED,
+                    the wheel's force worked out from the player's car in
+                    the game's RAM during a race, the way Gaelco's ATV Track
+                    drives its handlebar (one torque, no rumble, all of it
+                    weighed by how hard the front wheels press on the
+                    ground): a centring spring and a pull toward the
+                    counter-steer in a slide, both times the front wheels'
+                    load (light over a crest or with the nose up, limp in
+                    the air, heavier in a compression), and stronger with
+                    speed (a fifth standing, full from 45 km/h); kicks from
+                    the front wheels' load against each other (a bump or a
+                    rut under one front wheel pushes the wheel its way); a
+                    slam and a thud (a 20 Hz vibration over a quarter of a
+                    second) on landing (the ground stopping the car's fall
+                    after 4 frames or more in the air), toward the front
+                    wheel pressed in first, from 50 % growing with the speed
+                    of the fall (full at 6 m/s) and the speed (from 18 km/h, full from 72); a
+                    kick away from the
+                    wall on wall hits, and away from the rival on car hits
+                    (stronger with the speed they meet at).  The drive board's own torque, spring
+                    and rumble are off by default (FFBDirtGameForce,
+                    FFBDirtSpring, FFBDirtGameRumble).  false: the drive
+                    board's force alone.  Set in the settings menu's Force
+                    feedback page ("Dirt Devils: ENHANCED"); applied at
+                    once.  The menu's Preset box next to it (ticked with
+                    ENHANCED) sets the tuned values: the strengths' defaults
+                    below and the friction limit at 10 % and the vibration's
+                    at 100 % (DirectInputFrictionMax and
+                    DirectInputVibrateMax, or SDL's with the sdl input
+                    systems); it unticks as soon
+                    as one of them changes, and ticking it again restores
+                    them.
+
+    ----------------
+
+    Name:           FFBDirtCentring, FFBDirtSlide, FFBDirtBumps,
+                    FFBDirtLanding, FFBDirtWallHit, FFBDirtCarHit,
+                    FFBDirtGameForce, FFBDirtSpring, FFBDirtGameRumble
+
+    Argument:       Integers, percent of the full force: 80, 80, 80, 100,
+                    100, 100, 0, 0 and 0 by default (the landings, the hits,
+                    the game force and its spring up to 200, the rest 100).
+
+    Description:    FFBDirt's strengths.  FFBDirtCentring: the spring at
+                    full lock, the front at its usual load, at speed;
+                    FFBDirtSlide: the pull at a 90 degree slide is 0.6 of
+                    it; FFBDirtGameForce, FFBDirtSpring and
+                    FFBDirtGameRumble: the drive board's own torque, centring
+                    spring and rumble, in percent of their own (all three
+                    cut in the air).  ForceFeedbackGain and the limits per
+                    effect apply after them.  DIRT_FFB_LOG=1 (environment)
+                    prints the parts every frame of a race, and what the
+                    wheel is sent.
 
     ----------------
 

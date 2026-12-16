@@ -51,6 +51,8 @@
 #include "OSD/Thread.h"
 #include "Model3/Srally2Forest.h"
 #include "Model3/Srally2Ffb.h"
+#include "Model3/ScudFfb.h"
+#include "Model3/DirtFfb.h"
 #include "Model3/GamePatches.h"
 #include <memory>
 
@@ -242,6 +244,8 @@ private:
   void SyncGPUs(void);                                // Sync's up GPUs in preparation for rendering - must be called when PPC is not running
   bool RunSoundBoardFrame(void);                      // Runs sound board for a frame
   void RunEnhancedFfbFrame(void);                     // Sega Rally 2's ENHANCED force feedback, after the drive board's frame
+  void RunScudFfbFrame(void);                         // Scud Race's ENHANCED force feedback, before the drive board's frame
+  void RunDirtFfbFrame(void);                         // Dirt Devils' ENHANCED force feedback, before the drive board's frame
   void RunDriveBoardFrame(void);                      // Runs drive board for a frame
   void RunBillBoardFrame(void);                       // Runs billboard for a frame
   void RunNetBoardFrame(void);                        // Runs net board for a frame
@@ -365,6 +369,8 @@ private:
   CReal3D     GPU;            // Real3D graphics hardware
   std::unique_ptr<CSrally2Forest> m_forest;  // Sega Rally 2's FOREST course (a game patch), if srally2
   std::unique_ptr<CSrally2Ffb> m_sr2Ffb;     // Sega Rally 2's ENHANCED force feedback (FFBEnhanced), if srally2 with its drive board
+  std::unique_ptr<CScudFfb> m_scudFfb;       // Scud Race's ENHANCED force feedback (FFBScud), if scud with its drive board
+  std::unique_ptr<CDirtFfb> m_dirtFfb;       // Dirt Devils' ENHANCED force feedback (FFBDirt), if dirtdvls with its drive board
   CSoundBoard SoundBoard;     // Sound board
   CDSB        *DSB;           // Digital Sound Board (type determined dynamically at load time)
   CDriveBoard *DriveBoard;    // Drive board

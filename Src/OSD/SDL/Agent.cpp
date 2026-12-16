@@ -80,7 +80,8 @@
  *                       force > 0 pushes to the left (towards +1), < 0 to the
  *                       right, so a DirectInput device receives a magnitude of
  *                       FORCE * 10000 (as on sm2-emu); the others are a
- *                       strength >= 0.
+ *                       strength >= 0; a vibration at its own frequency
+ *                       adds "HZHz".
  *   servo on|off        Starts or stops the drive board's journal.
  *   servo               The journal since the last call: "servo N", then N
  *                       lines "FRAME NMI PORT VALUE" (hex port and value):
@@ -334,6 +335,7 @@ namespace Agent
     const char *input;
     int effect;
     float force;
+    float hz;
   };
 
   static std::mutex s_ffbMutex;
@@ -344,7 +346,7 @@ namespace Agent
     std::lock_guard<std::mutex> lock(s_ffbMutex);
     if (s_ffb.size() < 1000000)
       // Supermodel's constant force is > 0 to the right (towards the axis' maximum): the agent's is trigonometric
-      s_ffb.push_back({ s_running.load(), input.id, int(ffCmd.id), ffCmd.id == FFConstantForce ? -ffCmd.force : ffCmd.force });
+      s_ffb.push_back({ s_running.load(), input.id, int(ffCmd.id), ffCmd.id == FFConstantForce ? -ffCmd.force : ffCmd.force, ffCmd.hz });
   }
 
   static const char *EffectName(int effect)
@@ -813,7 +815,10 @@ namespace Agent
         }
         Reply("ffb %zu", records.size());
         for (auto &r : records)
-          Reply("%llu %s %s %.4f", (unsigned long long)r.frame, r.input, EffectName(r.effect), r.force);
+          if (r.hz > 0.0f)   // a vibration at its own frequency
+            Reply("%llu %s %s %.4f %.1fHz", (unsigned long long)r.frame, r.input, EffectName(r.effect), r.force, r.hz);
+          else
+            Reply("%llu %s %s %.4f", (unsigned long long)r.frame, r.input, EffectName(r.effect), r.force);
       }
       else if (command == "outputs")
       {

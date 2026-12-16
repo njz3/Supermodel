@@ -156,6 +156,7 @@ SRC_FILES = \
 	Src/Model2/Model2Comm.cpp \
 	Src/Model2/ClutchProgramSim.cpp \
 	Src/Model2/Model2DriveBoard.cpp \
+	Src/Model2/SrallycFfb.cpp \
 	Src/Model2/Model2Outputs.cpp \
 	Src/Model2/Model2WideScreen.cpp \
 	Src/Model2/Model2Video.cpp \
@@ -240,6 +241,8 @@ SRC_FILES = \
 	Src/Model3/SimNetBoard.cpp \
 	Src/Model3/Srally2Forest.cpp \
 	Src/Model3/Srally2Ffb.cpp \
+	Src/Model3/ScudFfb.cpp \
+	Src/Model3/DirtFfb.cpp \
 	$(PLATFORM_SRC_FILES)
 
 ifeq (,$(findstring -DSUPERMODEL_OSX,$(PLATFORM_CXXFLAGS)))

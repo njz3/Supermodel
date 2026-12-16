@@ -32,7 +32,17 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <zlib.h>
+
+// SUPERMODEL_FFB_LOG=FILE (environment): each frame's force, and each command sent to the wheel, written to FILE
+static FILE *FfbLog(void)
+{
+  static FILE *log = getenv("SUPERMODEL_FFB_LOG") ? fopen(getenv("SUPERMODEL_FFB_LOG"), "w") : nullptr;
+  return log;
+}
+static unsigned long long s_ffbLogFrame = 0;
 
 CModel2DriveBoard::CModel2DriveBoard(const Util::Config::Node &config)
   : CDriveBoard(config)
@@ -334,8 +344,27 @@ void CModel2DriveBoard::SendFrameForces(void)
   m_lastWheel = wheel;
   float force = torque - brake * speed;
   // 63 the full force: x 2 to the -128..127 of a constant force
-  SendForce((INT8) std::clamp((int) std::lround(force * 2.0f), -128, 127));
-  SendVibrate((UINT8) std::clamp((int) std::lround(swing * 4.0f), 0, 255));
+  int own = std::clamp((int) std::lround(force * 2.0f), -128, 127), vibrate = std::clamp((int) std::lround(swing * 4.0f), 0, 255);
+  m_boardForce = own / 127.0f;
+  float hz = 0.0f;
+  if (m_extrasOn)
+  {
+    own = std::clamp((int) std::lround((own * m_extrasScale) + m_extrasAdd * 127.0f), -128, 127);
+    int extras = (int) std::lround(m_extrasVibrate * 255.0f);
+    if (extras > vibrate)
+      vibrate = extras, hz = m_extrasHz;
+  }
+  if (FILE *log = FfbLog())
+    fprintf(log, "frame %llu board %d swing %.2f extras %d -> force %d vibrate %d %.0fHz\n", ++s_ffbLogFrame,
+            (int) std::lround(m_boardForce * 127.0f), swing, (int) m_extrasOn, own, vibrate, hz), fflush(log);
+  SendForce((INT8) own);
+  SendVibrate((UINT8) vibrate, hz);
+}
+
+void CModel2DriveBoard::SetExtras(bool on, float add, float scale, float vibrate, float vibrateHz)
+{
+  m_extrasOn = on;
+  m_extrasAdd = add, m_extrasScale = scale, m_extrasVibrate = std::clamp(vibrate, 0.0f, 1.0f), m_extrasHz = vibrateHz;
 }
 
 UINT8 CModel2DriveBoard::Read8(UINT32 addr)
@@ -408,19 +437,25 @@ void CModel2DriveBoard::SendForce(INT8 force)
   ForceFeedbackCmd ffCmd{};
   ffCmd.id = FFConstantForce;
   ffCmd.force = (float) force / (force >= 0 ? 127.0f : 128.0f);
-  m_inputs->steering->SendForceFeedbackCmd(ffCmd);
+  bool ok = m_inputs->steering->SendForceFeedbackCmd(ffCmd);
+  if (FILE *log = FfbLog())
+    fprintf(log, "  sent constant %.3f %s\n", ffCmd.force, ok ? "ok" : "NOT TAKEN"), fflush(log);
   m_lastForce = force;
 }
 
-void CModel2DriveBoard::SendVibrate(UINT8 vibrate)
+void CModel2DriveBoard::SendVibrate(UINT8 vibrate, float hz)
 {
-  if (vibrate == m_lastVibrate || !m_inputs || !m_inputs->steering)
+  if ((vibrate == m_lastVibrate && (vibrate == 0 || hz == m_lastVibrateHz)) || !m_inputs || !m_inputs->steering)
     return;
   ForceFeedbackCmd ffCmd{};
   ffCmd.id = FFVibrate;
   ffCmd.force = (float) vibrate / 255.0f;
-  m_inputs->steering->SendForceFeedbackCmd(ffCmd);
+  ffCmd.hz = hz;
+  bool ok = m_inputs->steering->SendForceFeedbackCmd(ffCmd);
+  if (FILE *log = FfbLog())
+    fprintf(log, "  sent vibrate %.3f %.0fHz %s\n", ffCmd.force, hz, ok ? "ok" : "NOT TAKEN"), fflush(log);
   m_lastVibrate = vibrate;
+  m_lastVibrateHz = hz;
 }
 
 // The panel's light centring spring (Daytona's and Sega Rally's cabinets): PanelSpring percent of Sega Rally's

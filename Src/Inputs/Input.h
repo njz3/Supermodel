@@ -62,6 +62,7 @@ struct ForceFeedbackCmd
 {
 	EForceFeedback id;   // Type of effect to apply
 	float force;         // Intensity (and, for FFConstantForce, direction) of effect with 0.0f = off and +/1.0f = maximum
+	float hz = 0.0f;     // FFVibrate: its frequency, played by the device; 0 the usual 20 Hz
 };
 
 /*

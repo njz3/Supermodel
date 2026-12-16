@@ -71,6 +71,7 @@
 #include "Model2/Model2Comm.h"
 #include "Model2/Sega315_5838.h"
 #include "Model2/Model2DriveBoard.h"
+#include "Model2/SrallycFfb.h"
 #include "Model2/Model2Outputs.h"
 #include "Model2/Model2WideScreen.h"
 #include "Model3/DriveBoard/WheelBoard.h"
@@ -406,6 +407,10 @@ private:
   // (CModel2DriveBoard), or the 2B/2C games' EPR-18261 board (Model 3's
   // CWheelBoard, simulated without its ROM). All answer on port D (Daytona: IN2)
   std::unique_ptr<CDriveBoard> m_wheelBoard;
+  // Sega Rally Championship's ENHANCED force feedback (FFBSrallyc, SrallycFfb.h) on its board, the frame's from RAM
+  CModel2DriveBoard *m_srallycBoard = nullptr;
+  CSrallycFfb m_srallycFfb;
+  void RunSrallycFfbFrame(void);
   std::vector<uint8_t> m_wheelBoardROM;
   bool      m_driveOutputs = false;                      // the game has a drive board: its commands go to the outputs
   CGameStateOutputs m_stateOutputs{ FindModel2RAMOutputs };  // the credits, ammo... the game keeps in RAM (Model2Outputs.cpp)

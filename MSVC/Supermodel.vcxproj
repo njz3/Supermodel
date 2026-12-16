@@ -403,6 +403,7 @@ xcopy /D /Y "$(ProjectDir)..\Assets\*" "$(TargetDir)Assets"</Command>
     <ClCompile Include="..\Src\Model2\Model2Comm.cpp" />
     <ClCompile Include="..\Src\Model2\ClutchProgramSim.cpp" />
     <ClCompile Include="..\Src\Model2\Model2DriveBoard.cpp" />
+    <ClCompile Include="..\Src\Model2\SrallycFfb.cpp" />
     <ClCompile Include="..\Src\Model2\Model2Outputs.cpp" />
     <ClCompile Include="..\Src\Model2\Model2WideScreen.cpp" />
     <ClCompile Include="..\Src\Model2\Sega315_5838.cpp" />
@@ -418,6 +419,8 @@ xcopy /D /Y "$(ProjectDir)..\Assets\*" "$(TargetDir)Assets"</Command>
     <ClCompile Include="..\Src\Model3\SimNetBoard.cpp" />
     <ClCompile Include="..\Src\Model3\Srally2Forest.cpp" />
     <ClCompile Include="..\Src\Model3\Srally2Ffb.cpp" />
+    <ClCompile Include="..\Src\Model3\ScudFfb.cpp" />
+    <ClCompile Include="..\Src\Model3\DirtFfb.cpp" />
     <ClCompile Include="..\Src\Network\NetServer.cpp" />
     <ClCompile Include="..\Src\Network\TCPConnection.cpp" />
     <ClCompile Include="..\Src\OSD\ConsoleInput.cpp" />
@@ -640,6 +643,7 @@ xcopy /D /Y "$(ProjectDir)..\Assets\*" "$(TargetDir)Assets"</Command>
     <ClInclude Include="..\Src\Model2\Model2Comm.h" />
     <ClInclude Include="..\Src\Model2\ClutchProgramSim.h" />
     <ClInclude Include="..\Src\Model2\Model2DriveBoard.h" />
+    <ClInclude Include="..\Src\Model2\SrallycFfb.h" />
     <ClInclude Include="..\Src\Model2\Model2Outputs.h" />
     <ClInclude Include="..\Src\Model2\Model2WideScreen.h" />
     <ClInclude Include="..\Src\Model2\Sega315_5838.h" />
@@ -658,6 +662,8 @@ xcopy /D /Y "$(ProjectDir)..\Assets\*" "$(TargetDir)Assets"</Command>
     <ClInclude Include="..\Src\Model3\SimNetBoard.h" />
     <ClInclude Include="..\Src\Model3\Srally2Forest.h" />
     <ClInclude Include="..\Src\Model3\Srally2Ffb.h" />
+    <ClInclude Include="..\Src\Model3\ScudFfb.h" />
+    <ClInclude Include="..\Src\Model3\DirtFfb.h" />
     <ClInclude Include="..\Src\Model3\Srally2ForestPhoto.h" />
     <ClInclude Include="..\Src\Network\NetProtocol.h" />
     <ClInclude Include="..\Src\Network\NetServer.h" />

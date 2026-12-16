@@ -566,11 +566,21 @@ static bool ShownBool(Util::Config::Node& config, const char* key, bool fallback
 }
 
 // Settings that do nothing unless another is ticked: greyed out, as the in-game menu has them (Sega Rally 2's
-// ENHANCED force feedback: its strengths with FFBEnhanced, ENHANCED PLUS's with FFBEnhancedPlus)
+// ENHANCED force feedback: its strengths with FFBEnhanced, ENHANCED PLUS's with FFBEnhancedPlus; Sega Rally's
+// ENHANCED with FFBSrallyc, Scud Race's with FFBScud, Dirt Devils' with FFBDirt)
 static bool SettingInactive(Util::Config::Node& config, const std::string& key)
 {
     if (key.rfind("FFBEnhancedPlus", 0) == 0 && key != "FFBEnhancedPlus" && !ShownBool(config, "FFBEnhancedPlus", false)) {
         return true;
+    }
+    if (key.rfind("FFBSrallyc", 0) == 0 && key != "FFBSrallyc") {
+        return !ShownBool(config, "FFBSrallyc", false);
+    }
+    if (key.rfind("FFBScud", 0) == 0 && key != "FFBScud") {
+        return !ShownBool(config, "FFBScud", false);
+    }
+    if (key.rfind("FFBDirt", 0) == 0 && key != "FFBDirt") {
+        return !ShownBool(config, "FFBDirt", false);
     }
     return key.rfind("FFBEnhanced", 0) == 0 && key != "FFBEnhanced" && !ShownBool(config, "FFBEnhanced", false);
 }

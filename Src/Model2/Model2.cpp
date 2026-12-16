@@ -2773,6 +2773,40 @@ double CModel2::GetNativeRefreshRateHz(void) const
   return 800000000.0 / (double(LINE_TIME) * TOTAL_LINES);   // time units of 1.25 ns
 }
 
+// Sega Rally Championship's ENHANCED (SrallycFfb.h): from the frame's RAM, for the drive board's forces this frame.
+// Read every frame, so the settings apply at once
+void CModel2::RunSrallycFfbFrame(void)
+{
+  if (!m_srallycBoard || !m_wheelBoard)
+    return;
+  if (!m_config["FFBSrallyc"].ValueAsDefault<bool>(false))
+  {
+    m_srallycBoard->SetExtras(false, 0.0f, 1.0f, 0.0f);
+    m_srallycFfb.Reset();
+    return;
+  }
+  auto pct = [this](const char *key, unsigned fallback, unsigned max) { return (int) std::min(m_config[key].ValueAsDefault<unsigned>(fallback), max); };
+  CSrallycFfb::Settings s;
+  s.landing = pct("FFBSrallycLanding", 200, 300);
+  s.wallHit = pct("FFBSrallycWallHit", 140, 200);
+  s.carHit = pct("FFBSrallycCarHit", 160, 200);
+  s.carRub = pct("FFBSrallycCarRub", 12, 100);
+  s.gear = pct("FFBSrallycGearShift", 70, 200);
+  s.stones = pct("FFBSrallycStones", 55, 100);
+  s.gravel = pct("FFBSrallycGravel", 50, 100);
+  s.mud = pct("FFBSrallycMud", 35, 100);
+  s.grass = pct("FFBSrallycGrass", 40, 100);
+  s.judder = pct("FFBSrallycJudder", 25, 100);
+  s.air = pct("FFBSrallycAir", 25, 100);
+  s.carShove = pct("FFBSrallycCarShove", 40, 100);
+  s.wallScrape = pct("FFBSrallycWallScrape", 30, 100);
+  s.gameForce = pct("FFBSrallycGameForce", 100, 200);
+  int wheel = m_inputs && m_inputs->steering ? (int) m_inputs->steering->value : -1;
+  CSrallycFfb::Output out = m_srallycFfb.Frame([this](uint32_t addr) { return ReadDword(addr, 0xFFFFFFFF); }, wheel,
+                                               m_srallycBoard->BoardForce(), s);
+  m_srallycBoard->SetExtras(true, out.add, out.gameScale, out.vibrate, out.vibrateHz);
+}
+
 void CModel2::RunFrame(void)
 {
   UpdateInputs();
@@ -2837,6 +2871,7 @@ void CModel2::RunFrame(void)
     RunLine();
   }
 
+  RunSrallycFfbFrame();
   if (m_wheelBoard)
     m_wheelBoard->RunFrame();
   if (m_billBoard)
@@ -3112,6 +3147,7 @@ void CModel2::SaveState(CBlockFile *SaveState)
 
 void CModel2::LoadState(CBlockFile *SaveState)
 {
+  m_srallycFfb.Reset();
   // 2B: the state must come from the same geometrizer (low level or
   // simulation); states without the block were made by the simulation
   if (m_model2b)
@@ -3483,6 +3519,8 @@ Result CModel2::Init(const Game &game, const ROMSet &rom_set)
           board->SimulateWithoutROM(clutchProgram);
           InfoLog("Drive board ROM (%s) missing: its program is simulated.", family == "daytona" ? "EPR-16488A" : "EPR-17891");
         }
+        if (family == "srallyc")
+          m_srallycBoard = board.get();
         m_wheelBoard = std::move(board);
       }
       if (m_wheelBoard->Init(m_wheelBoardROM.data()) != Result::OKAY)

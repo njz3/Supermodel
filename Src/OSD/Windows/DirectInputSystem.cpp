@@ -2005,7 +2005,8 @@ bool CDirectInputSystem::ProcessForceFeedbackCmd(int joyNum, int axisNum, ForceF
 				dip.dwMagnitude = std::max<DWORD>(0, std::min<DWORD>(dFFMag, DI_EFFECTS_MAX));
 				dip.lOffset = 0;
                 dip.dwPhase = 0;
-                dip.dwPeriod = (DWORD)(0.05 * DI_SECONDS); // 1/20th second
+                // 1/20th second, or the frequency the command asks for
+                dip.dwPeriod = ffCmd.hz > 0.0f ? (DWORD)(DI_SECONDS / std::clamp(ffCmd.hz, 1.0f, 500.0f)) : (DWORD)(0.05 * DI_SECONDS);
 
 				eff.cbTypeSpecificParams = sizeof(DIPERIODIC);
 				eff.lpvTypeSpecificParams = &dip;

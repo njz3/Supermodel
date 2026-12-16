@@ -347,6 +347,9 @@
     <ClCompile Include="..\Src\Model2\Model2DriveBoard.cpp">
       <Filter>Source Files\Model2</Filter>
     </ClCompile>
+    <ClCompile Include="..\Src\Model2\SrallycFfb.cpp">
+      <Filter>Source Files\Model2</Filter>
+    </ClCompile>
     <ClCompile Include="..\Src\Model2\Sega315_5838.cpp">
       <Filter>Source Files\Model2</Filter>
     </ClCompile>
@@ -692,6 +695,12 @@
     <ClCompile Include="..\Src\Model3\Srally2Ffb.cpp">
       <Filter>Source Files\Model3</Filter>
     </ClCompile>
+    <ClCompile Include="..\Src\Model3\ScudFfb.cpp">
+      <Filter>Source Files\Model3</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Src\Model3\DirtFfb.cpp">
+      <Filter>Source Files\Model3</Filter>
+    </ClCompile>
     <ClCompile Include="..\Src\OSD\WriteDirectory.cpp">
       <Filter>Source Files\OSD</Filter>
     </ClCompile>
@@ -932,6 +941,9 @@
       <Filter>Header Files\Model2</Filter>
     </ClInclude>
     <ClInclude Include="..\Src\Model2\Model2DriveBoard.h">
+      <Filter>Header Files\Model2</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\Model2\SrallycFfb.h">
       <Filter>Header Files\Model2</Filter>
     </ClInclude>
     <ClInclude Include="..\Src\Model2\Sega315_5838.h">
@@ -1340,6 +1352,12 @@
       <Filter>Header Files\Model3</Filter>
     </ClInclude>
     <ClInclude Include="..\Src\Model3\Srally2Ffb.h">
+      <Filter>Header Files\Model3</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\Model3\ScudFfb.h">
+      <Filter>Header Files\Model3</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\Model3\DirtFfb.h">
       <Filter>Header Files\Model3</Filter>
     </ClInclude>
     <ClInclude Include="..\Src\Model3\Srally2ForestPhoto.h">

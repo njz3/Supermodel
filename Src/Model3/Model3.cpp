@@ -2051,6 +2051,10 @@ void CModel3::LoadState(CBlockFile *SaveState)
   DriveBoard->LoadState(SaveState);
   if (m_sr2Ffb)
     m_sr2Ffb->Reset();   // (the car's history from the state on)
+  if (m_scudFfb)
+    m_scudFfb->Reset();
+  if (m_dirtFfb)
+    m_dirtFfb->Reset();
   BillBoard->LoadState(SaveState);
   m_cryptoDevice.LoadState(SaveState);
   m_jtag.LoadState(SaveState);
@@ -2165,8 +2169,11 @@ void CModel3::RunFrame(void)
       bilBrdThreadDone = false;
     }
 
-    // The main board and the drive board have run their frames: Sega Rally 2's ENHANCED force feedback
+    // The main board and the drive board have run their frames: Sega Rally 2's ENHANCED force feedback, and Scud
+    // Race's ENHANCED for the drive board's next frame
     RunEnhancedFfbFrame();
+    RunScudFfbFrame();
+    RunDirtFfbFrame();
 
     // If multi-threading GPU, then sync GPUs last while PPC main board thread is waiting
     if (m_gpuMultiThreaded)
@@ -2188,6 +2195,8 @@ void CModel3::RunFrame(void)
     SyncGPUs();
     RenderFrame();
     RunSoundBoardFrame();
+    RunScudFfbFrame();
+    RunDirtFfbFrame();
     if (DriveBoard->IsAttached())
       RunDriveBoardFrame();
     RunEnhancedFfbFrame();
@@ -2421,6 +2430,7 @@ void CModel3::RunEnhancedFfbFrame(void)
     t.plus_slope = percent("FFBEnhancedPlusSlope", 50);
     t.plus_load = percent("FFBEnhancedPlusLoad", 50);
     t.plus_kicks = percent("FFBEnhancedPlusKicks", 50);
+    t.plus_slide = percent("FFBEnhancedPlusSlide", 50);
     unsigned gas = Inputs->accelerator ? std::min<unsigned>(Inputs->accelerator->value, 255) : 0;
     unsigned brake = Inputs->brake ? std::min<unsigned>(Inputs->brake->value, 255) : 0;
     on = m_sr2Ffb->Frame(*this, t, std::min<unsigned>(Inputs->steering->value, 255), gas, brake, out);
@@ -2430,6 +2440,77 @@ void CModel3::RunEnhancedFfbFrame(void)
   // The damper as the port's (its SDL damper: a coefficient of 60 % of the setting), gone in the air with the front
   // wheels' load (the wheel light as a feather)
   wheelBoard->SetEnhancedForce(on, out.force, 0.6f * percent("FFBEnhancedDamper", 20) * (on ? out.load : 1.0f));
+}
+
+/*
+ * Scud Race's ENHANCED force feedback (ScudFfb.h, the FFBScud setting): its effects worked out from the player's car in
+ * the game's RAM, added to the drive board's own (CWheelBoard::SetExtras) at the board's next frame. The settings
+ * are read every frame: the in-game menu changes them as the game runs.
+ */
+void CModel3::RunScudFfbFrame(void)
+{
+  if (!m_scudFfb || !DriveBoard->IsAttached() || DriveBoard->GetType() != Game::DRIVE_BOARD_WHEEL)
+    return;
+  CWheelBoard *wheelBoard = static_cast<CWheelBoard *>(DriveBoard);
+  if (!m_config["FFBScud"].ValueAsDefault<bool>(false) || !Inputs || !Inputs->steering)
+  {
+    wheelBoard->SetExtras(false, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f);
+    m_scudFfb->Reset();
+    return;
+  }
+  auto pct = [this](const char *key, unsigned fallback, unsigned max) { return (int) std::min(m_config[key].ValueAsDefault<unsigned>(fallback), max); };
+  CScudFfb::Settings s;
+  s.drift = pct("FFBScudDrift", 100, 100);
+  s.scrub = pct("FFBScudScrub", 50, 100);
+  s.carHit = pct("FFBScudCarHit", 150, 200);
+  s.wallHit = pct("FFBScudWallHit", 110, 200);
+  s.wallScrape = pct("FFBScudWallScrape", 35, 100);
+  s.carShove = pct("FFBScudCarShove", 40, 100);
+  s.carRub = pct("FFBScudCarRub", 30, 100);
+  s.gear = pct("FFBScudGearShift", 50, 200);
+  s.landing = pct("FFBScudLanding", 100, 200);
+  s.grass = pct("FFBScudGrass", 45, 100);
+  s.gutter = pct("FFBScudGutter", 50, 100);
+  s.runoff = pct("FFBScudRunoff", 40, 100);
+  s.gameForce = pct("FFBScudGameForce", 100, 200);
+  s.spring = pct("FFBScudSpring", 100, 200);
+  s.gameRumble = pct("FFBScudGameRumble", 100, 100);
+  CScudFfb::Output out = m_scudFfb->Frame([this](uint32_t addr) { return (uint32_t) Read32(addr); },
+                                          (int) Inputs->steering->value, wheelBoard->BoardForce(),
+                                          Inputs->accelerator ? std::min<unsigned>(Inputs->accelerator->value, 255) / 255.0f : 1.0f, s);
+  wheelBoard->SetExtras(true, out.add, out.gameScale, out.vibrate, out.vibrateHz, out.springScale, out.rumbleScale, out.judder);
+}
+
+/*
+ * Dirt Devils' ENHANCED force feedback (DirtFfb.h, the FFBDirt setting): an ATV Track-like force worked out from the
+ * player's car in the game's RAM, added to the drive board's own (CWheelBoard::SetExtras) at the board's next frame.
+ * The settings are read every frame: the in-game menu changes them as the game runs.
+ */
+void CModel3::RunDirtFfbFrame(void)
+{
+  if (!m_dirtFfb || !DriveBoard->IsAttached() || DriveBoard->GetType() != Game::DRIVE_BOARD_WHEEL)
+    return;
+  CWheelBoard *wheelBoard = static_cast<CWheelBoard *>(DriveBoard);
+  if (!m_config["FFBDirt"].ValueAsDefault<bool>(false) || !Inputs || !Inputs->steering)
+  {
+    wheelBoard->SetExtras(false, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f);
+    m_dirtFfb->Reset();
+    return;
+  }
+  auto pct = [this](const char *key, unsigned fallback, unsigned max) { return (int) std::min(m_config[key].ValueAsDefault<unsigned>(fallback), max); };
+  CDirtFfb::Settings s;
+  s.centring = pct("FFBDirtCentring", 80, 100);
+  s.slide = pct("FFBDirtSlide", 80, 100);
+  s.bumps = pct("FFBDirtBumps", 80, 100);
+  s.landing = pct("FFBDirtLanding", 100, 200);
+  s.wallHit = pct("FFBDirtWallHit", 100, 200);
+  s.carHit = pct("FFBDirtCarHit", 100, 200);
+  s.gameForce = pct("FFBDirtGameForce", 0, 200);
+  s.spring = pct("FFBDirtSpring", 0, 200);
+  s.gameRumble = pct("FFBDirtGameRumble", 0, 100);
+  CDirtFfb::Output out = m_dirtFfb->Frame([this](uint32_t addr) { return (uint32_t) Read32(addr); },
+                                          (int) Inputs->steering->value, s);
+  wheelBoard->SetExtras(true, out.add, out.gameScale, out.vibrate, out.vibrateHz, out.springScale, out.rumbleScale);
 }
 
 void CModel3::RunDriveBoardFrame(void)
@@ -3080,8 +3161,10 @@ Result CModel3::Init(const Game &game, const ROMSet &rom_set)
     m_forest->SetChampionship(m_config[CSrally2Forest::kChampionshipSetting].ValueAsDefault<bool>(false));
   }
 
-  // Sega Rally 2's ENHANCED force feedback (with its drive board: made once the board is, below)
+  // Sega Rally 2's ENHANCED force feedback and Scud Race's ENHANCED (with their drive boards: made once the board is, below)
   m_sr2Ffb.reset();
+  m_scudFfb.reset();
+  m_dirtFfb.reset();
 
   // Configure CPU and PCI bridge
   PPC_CONFIG  ppc_config;
@@ -3249,6 +3332,10 @@ Result CModel3::Init(const Game &game, const ROMSet &rom_set)
     BillBoard->AttachOutputs(Outputs);
   if (DriveBoard->IsAttached() && DriveBoard->GetType() == Game::DRIVE_BOARD_WHEEL && CSrally2Ffb::Supports(m_game))
     m_sr2Ffb = std::make_unique<CSrally2Ffb>();
+  if (DriveBoard->IsAttached() && DriveBoard->GetType() == Game::DRIVE_BOARD_WHEEL && CScudFfb::Supports(m_game))
+    m_scudFfb = std::make_unique<CScudFfb>();
+  if (DriveBoard->IsAttached() && DriveBoard->GetType() == Game::DRIVE_BOARD_WHEEL && CDirtFfb::Supports(m_game))
+    m_dirtFfb = std::make_unique<CDirtFfb>();
 
   NetBoard->GetGame(m_game);
   if (Result::OKAY != NetBoard->Init(netRAM, netBuffer))

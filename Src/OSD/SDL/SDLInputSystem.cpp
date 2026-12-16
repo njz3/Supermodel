@@ -34,6 +34,8 @@
 #include "Supermodel.h"
 #include "Inputs/Input.h"
 
+#include <algorithm>
+#include <cmath>
 #include <vector>
 using namespace std;
 
@@ -675,7 +677,7 @@ bool CSDLInputSystem::ProcessForceFeedbackCmd(int joyNum, int axisNum, ForceFeed
       sdlVibrateMax = m_config["SDLVibrateMax"].ValueAs<unsigned>();
       if (sdlVibrateMax == 0)
         return false;
-      VibrationEffect(ffCmd.force * (float)(sdlVibrateMax / 100.0f), joyNum);
+      VibrationEffect(ffCmd.force * (float)(sdlVibrateMax / 100.0f), joyNum, ffCmd.hz);
       break;
     }
     return true;
@@ -879,14 +881,14 @@ void CSDLInputSystem::StopDamperforce(int joyNum)
 
 }
 
-void CSDLInputSystem::VibrationEffect(float strength, int joyNum)
+void CSDLInputSystem::VibrationEffect(float strength, int joyNum, float hz)
 {
   memset(&eff, 0, sizeof(SDL_HapticEffect));
   eff.type = SDL_HAPTIC_SINE;
   eff.constant.direction.type = SDL_HAPTIC_CARTESIAN;
   eff.periodic.delay = 0;
   eff.periodic.length = SDL_HAPTIC_INFINITY;
-  eff.periodic.period = 50;
+  eff.periodic.period = hz > 0.0f ? (Uint16) std::lround(1000.0f / std::clamp(hz, 2.0f, 500.0f)) : 50;   // ms: 20 Hz, or as asked
   eff.periodic.magnitude = (int)(strength * INT16_MAX);
 
   if (SDL_HapticEffectSupported(m_SDLHapticDatas[joyNum].SDLhaptic, &eff))

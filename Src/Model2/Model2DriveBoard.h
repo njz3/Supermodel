@@ -99,6 +99,11 @@ public:
   // says. Call before Reset(); Init() still needs a ROM buffer (0x10000 bytes, any content)
   void SimulateWithoutROM(uint32_t crc);
 
+  // Sega Rally Championship's ENHANCED (Model2/SrallycFfb.h), for the next frame's forces: the board's force times
+  // scale, plus add (-1..1); the vibration vibrate (0..1) at vibrateHz when stronger than the board's; off, the board's own
+  void SetExtras(bool on, float add, float scale, float vibrate, float vibrateHz = 0.0f);
+  float BoardForce(void) const { return m_boardForce; }   // the last frame's own force, -1..1
+
 protected:
   void Disable(void) override;
 
@@ -108,7 +113,7 @@ private:
   void SampleMotor(void);
   void SendFrameForces(void);
   void SendForce(INT8 force);
-  void SendVibrate(UINT8 vibrate);
+  void SendVibrate(UINT8 vibrate, float hz = 0.0f);
   void SendPanelSpring(void);
   void StopForce(void);
 
@@ -148,6 +153,10 @@ private:
   INT8  m_lastForce = 0;
   UINT8 m_lastVibrate = 0;
   UINT8 m_lastSpring = 0;
+
+  bool  m_extrasOn = false;
+  float m_extrasAdd = 0.0f, m_extrasScale = 1.0f, m_extrasVibrate = 0.0f, m_extrasHz = 0.0f, m_boardForce = 0.0f;
+  float m_lastVibrateHz = 0.0f;
 };
 
 #endif  // INCLUDED_MODEL2DRIVEBOARD_H
