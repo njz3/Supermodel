@@ -95,6 +95,7 @@ CDirtFfb::Output CDirtFfb::Frame(const std::function<uint32_t(uint32_t)> &read32
   out.gameScale = float(s.gameForce / 100.0);
   out.springScale = float(s.spring / 100.0);
   out.rumbleScale = float(s.gameRumble / 100.0);
+  out.frictionScale = float(s.gameFriction / 100.0);
 
   // The car: its speed (m/s), its slide (the travel against the heading, > 0 the car going to the right of where it
   // points), its wheels' suspension

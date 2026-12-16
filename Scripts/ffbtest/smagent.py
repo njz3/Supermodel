@@ -142,15 +142,17 @@ class SMAgent:
     def load(self, path):
         self._ok(f"load {path}")
 
-    def ffb(self):
+    def ffb(self, hz=False):
         """The force feedback commands Supermodel sent since the last call: [(frame, input, effect, force)].
         force -1..1, the trigonometric way as the axes: a constant force > 0 pushes to the left (towards
-        set('Steering', 1)), so vJoy receives a magnitude of force * 10000 (the same rule as sm2-emu's)."""
+        set('Steering', 1)), so vJoy receives a magnitude of force * 10000 (the same rule as sm2-emu's).
+        hz: each with its frequency added, a vibration's own (the ENHANCED textures'), 0 without one."""
         n = int(self._ask("ffb").split()[1])
         out = []
         for _ in range(n):
-            frame, name, effect, force = self._line().split()
-            out.append((int(frame), name, effect, float(force)))
+            frame, name, effect, force, *own = self._line().split()     # (own: "23.0Hz", or nothing)
+            record = (int(frame), name, effect, float(force))
+            out.append(record + (float(own[0].removesuffix("Hz")) if own else 0.0,) if hz else record)
         return out
 
     def outputs(self):

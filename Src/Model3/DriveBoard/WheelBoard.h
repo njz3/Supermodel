@@ -188,16 +188,17 @@ public:
   void SetEnhancedForce(bool on, float force, float damper);
 
   /*
-   * SetExtras(on, add, scale, vibrate, vibrateHz, spring, rumble, judder):
+   * SetExtras(on, add, scale, vibrate, vibrateHz, spring, rumble, judder, friction):
    *
    * Scud Race's ENHANCED force feedback (ScudFfb.h), once a frame before the
    * board's. on: the board's torque times scale, plus add (-1..1, + to the
    * right); the vibration vibrate (0..1) at vibrateHz when stronger than the
    * board's, which is scaled by rumble; the board's centring spring by
    * spring; judder (its sign flipping each frame) added last, the rest kept
-   * clear of full force by as much. Off: the board's own.
+   * clear of full force by as much; the board's friction by friction. Off:
+   * the board's own.
    */
-  void SetExtras(bool on, float add, float scale, float vibrate, float vibrateHz, float spring, float rumble, float judder = 0.0f);
+  void SetExtras(bool on, float add, float scale, float vibrate, float vibrateHz, float spring, float rumble, float judder = 0.0f, float friction = 1.0f);
   float BoardForce(void) const { return m_boardForce; }   // the board's last torque, -1..1
 
   /*
@@ -276,9 +277,10 @@ private:
   // SetExtras: added to the board's (Scud Race's ENHANCED)
   bool m_extrasOn = false;
   float m_extrasAdd = 0.0f, m_extrasJudder = 0.0f, m_extrasScale = 1.0f, m_extrasVibrate = 0.0f, m_extrasHz = 0.0f;
-  float m_extrasSpring = 1.0f, m_extrasRumble = 1.0f, m_boardForce = 0.0f, m_lastVibrateHz = 0.0f;
+  float m_extrasSpring = 1.0f, m_extrasRumble = 1.0f, m_extrasFriction = 1.0f, m_boardForce = 0.0f, m_lastVibrateHz = 0.0f;
   float m_springFaded = -1.0f;   // the spring the wheel plays with the extras on, 0-255 (-1: not sent)
   UINT8 SpringSent(UINT8 val) const;
+  UINT8 FrictionSent(UINT8 val) const;
   void SendEffect(EForceFeedback id, float force);
 
   // EPR-18261 simulated (SimulateDriveBoard): its program's logic, once a frame instead of its Z80

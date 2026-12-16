@@ -1072,15 +1072,22 @@ void CWheelBoard::UpdateForceFeedback(void)
   SendVibrate((UINT8) vibrate, hz);
 }
 
-void CWheelBoard::SetExtras(bool on, float add, float scale, float vibrate, float vibrateHz, float spring, float rumble, float judder)
+void CWheelBoard::SetExtras(bool on, float add, float scale, float vibrate, float vibrateHz, float spring, float rumble, float judder, float friction)
 {
   if (!on)
-    add = 0.0f, judder = 0.0f, scale = 1.0f, vibrate = 0.0f, vibrateHz = 0.0f, spring = 1.0f, rumble = 1.0f;
+    add = 0.0f, judder = 0.0f, scale = 1.0f, vibrate = 0.0f, vibrateHz = 0.0f, spring = 1.0f, rumble = 1.0f, friction = 1.0f;
   bool springChanged = std::fabs(spring - m_extrasSpring) > 0.005f || on != m_extrasOn;
   m_extrasOn = on;
   m_extrasAdd = add, m_extrasJudder = std::clamp(judder, -0.5f, 0.5f), m_extrasScale = scale, m_extrasVibrate = std::clamp(vibrate, 0.0f, 1.0f), m_extrasHz = vibrateHz;
   m_extrasRumble = rumble;
   m_extrasSpring = spring;
+  // The friction played again at its new strength
+  if (std::fabs(friction - m_extrasFriction) > 0.005f)
+  {
+    m_extrasFriction = friction;
+    if (m_lastFriction != 0 && !IsDisabled() && !m_enhanced && m_inputs && m_inputs->steering)
+      SendEffect(FFFriction, FrictionSent(m_lastFriction) / 255.0f);
+  }
   // The centring spring played again at its new strength (with the extras on, faded to it at the board's next frame)
   if (on)
     return;
@@ -1092,6 +1099,11 @@ void CWheelBoard::SetExtras(bool on, float add, float scale, float vibrate, floa
 UINT8 CWheelBoard::SpringSent(UINT8 val) const
 {
   return m_extrasSpring == 1.0f ? val : (UINT8) std::clamp((int) std::lround(val * m_extrasSpring), 0, 255);
+}
+
+UINT8 CWheelBoard::FrictionSent(UINT8 val) const
+{
+  return m_extrasFriction == 1.0f ? val : (UINT8) std::clamp((int) std::lround(val * m_extrasFriction), 0, 255);
 }
 
 void CWheelBoard::SendMotorPowers(void)
@@ -1311,7 +1323,7 @@ void CWheelBoard::SendFriction(UINT8 val)
 
   ForceFeedbackCmd ffCmd;
   ffCmd.id = FFFriction;
-  ffCmd.force = (float)val / 255.0f;
+  ffCmd.force = (float)FrictionSent(val) / 255.0f;
   m_inputs->steering->SendForceFeedbackCmd(ffCmd);
 
   m_lastFriction = val;

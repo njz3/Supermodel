@@ -36,8 +36,9 @@
  *   - car hits: a kick away from the rival touched, stronger with the speed they meet at
  *
  * The drive board's own torque, spring and rumble are scaled (FFBDirtGameForce, FFBDirtSpring, FFBDirtGameRumble;
- * none by default: ENHANCED is the force) and the effects added (CWheelBoard::SetExtras). Only during a race: the
- * time left (0x228EC2) running and the speed (0x25B2AA) shown.
+ * none by default: ENHANCED is the force), its friction too (FFBDirtGameFriction, 10 % by default: more hides the
+ * bumps and the centring), and the effects added (CWheelBoard::SetExtras). Only during a race: the time left
+ * (0x228EC2) running and the speed (0x25B2AA) shown.
  *
  * The car (dirtdvls, and its USA, Australian, Japanese versions): velocity 0x224B5C
  * (x, y, z floats, 0.0608 m units a frame), heading s16 0x224A46 (negated: 65536 a turn, growing turning right, the
@@ -66,7 +67,7 @@ public:
   struct Settings
   {
     int centring = 80, slide = 80, bumps = 80, landing = 100, wallHit = 100, carHit = 100;
-    int gameForce = 0, spring = 0, gameRumble = 0;
+    int gameForce = 0, spring = 0, gameRumble = 0, gameFriction = 10;
   };
   struct Output
   {
@@ -76,6 +77,7 @@ public:
     float vibrateHz = 0.0f;   // at this frequency
     float springScale = 1.0f; // the board's centring spring times
     float rumbleScale = 1.0f; // the board's own vibration times
+    float frictionScale = 1.0f; // the board's friction times
   };
 
   static bool Supports(const Game &game);

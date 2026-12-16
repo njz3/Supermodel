@@ -481,6 +481,8 @@ FfbOut FfbModel::step(const FfbCar& car, const FfbTuning& t) {
         // (room left for it: a wall's pull past full force clipped both halves to 1, and it went in the hit;
         // the pull still reaches full force every other frame)
         force = std::clamp(force, slide_ - 1.0f, 1.0f - slide_) + parts.slide;
+    } else {
+        slide_ = slide_gas_ = parts.slide = 0;   // (PLUS unticked in a slide: its judder left the wheel shaking)
     }
 
     out.force = std::clamp(force, -1.0f, 1.0f);

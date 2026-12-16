@@ -2488,27 +2488,27 @@ All settings are case sensitive.
                     wall on wall hits, and away from the rival on car hits
                     (stronger with the speed they meet at).  The drive board's own torque, spring
                     and rumble are off by default (FFBDirtGameForce,
-                    FFBDirtSpring, FFBDirtGameRumble).  false: the drive
+                    FFBDirtSpring, FFBDirtGameRumble), and its friction at
+                    10 % (FFBDirtGameFriction).  false: the drive
                     board's force alone.  Set in the settings menu's Force
                     feedback page ("Dirt Devils: ENHANCED"); applied at
                     once.  The menu's Preset box next to it (ticked with
-                    ENHANCED) sets the tuned values: the strengths' defaults
-                    below and the friction limit at 10 % and the vibration's
-                    at 100 % (DirectInputFrictionMax and
-                    DirectInputVibrateMax, or SDL's with the sdl input
-                    systems); it unticks as soon
-                    as one of them changes, and ticking it again restores
-                    them.
+                    ENHANCED) sets the tuned values, the strengths' defaults
+                    below; it unticks as soon as one of them changes, and
+                    ticking it again restores them.  The limits per effect
+                    (DirectInputFrictionMax...) are left as they are.
 
     ----------------
 
     Name:           FFBDirtCentring, FFBDirtSlide, FFBDirtBumps,
                     FFBDirtLanding, FFBDirtWallHit, FFBDirtCarHit,
-                    FFBDirtGameForce, FFBDirtSpring, FFBDirtGameRumble
+                    FFBDirtGameForce, FFBDirtSpring, FFBDirtGameRumble,
+                    FFBDirtGameFriction
 
     Argument:       Integers, percent of the full force: 80, 80, 80, 100,
-                    100, 100, 0, 0 and 0 by default (the landings, the hits,
-                    the game force and its spring up to 200, the rest 100).
+                    100, 100, 0, 0, 0 and 10 by default (the landings, the
+                    hits, the game force and its spring up to 200, the rest
+                    100).
 
     Description:    FFBDirt's strengths.  FFBDirtCentring: the spring at
                     full lock, the front at its usual load, at speed;
@@ -2516,7 +2516,9 @@ All settings are case sensitive.
                     it; FFBDirtGameForce, FFBDirtSpring and
                     FFBDirtGameRumble: the drive board's own torque, centring
                     spring and rumble, in percent of their own (all three
-                    cut in the air).  ForceFeedbackGain and the limits per
+                    cut in the air); FFBDirtGameFriction: its friction, in
+                    percent of its own (more of it hides the bumps and the
+                    centring).  ForceFeedbackGain and the limits per
                     effect apply after them.  DIRT_FFB_LOG=1 (environment)
                     prints the parts every frame of a race, and what the
                     wheel is sent.

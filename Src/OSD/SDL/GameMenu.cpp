@@ -1930,7 +1930,8 @@ namespace GameMenu
   }
 
   // Dirt Devils' ENHANCED (Model3/DirtFfb.h): read every frame, so applied at once. Its preset: the values tuned on a
-  // wheel (the wheel's friction down to 10 % letting the bumps and the centring through), ticked while they all hold
+  // wheel (the game's friction down to 10 % letting the bumps and the centring through), ticked while they all hold.
+  // Its own settings only: the limits per effect are every game's, and the standard force feedback's
   struct DirtPresetValue
   {
     const char *key;
@@ -1939,39 +1940,21 @@ namespace GameMenu
   static constexpr DirtPresetValue kDirtPreset[] = { { "FFBDirtCentring", 80 }, { "FFBDirtSlide", 80 }, { "FFBDirtBumps", 80 },
                                                      { "FFBDirtLanding", 100 }, { "FFBDirtWallHit", 100 }, { "FFBDirtCarHit", 100 },
                                                      { "FFBDirtGameForce", 0 }, { "FFBDirtSpring", 0 }, { "FFBDirtGameRumble", 0 },
-                                                     { "DirectInputFrictionMax", 10 }, { "SDLFrictionMax", 10 },
-                                                     { "DirectInputVibrateMax", 100 }, { "SDLVibrateMax", 100 } };
-
-  // Whether the preset sets this setting: its own, and the limits of the input system in use (SDL's with sdl and
-  // sdlgamepad, DirectInput's with the others), as the Force feedback page shows them
-  static bool DirtPresetSets(Util::Config::Node &config, const char *key)
-  {
-    if (std::strncmp(key, "FFBDirt", 7) == 0)
-      return true;
-    std::string inputSystem = config["InputSystem"].ValueAsDefault<std::string>("");
-    bool sdl = inputSystem == "sdl" || inputSystem == "sdlgamepad";
-    return config.TryGet(key) != nullptr && (std::strncmp(key, "SDL", 3) == 0) == sdl;
-  }
+                                                     { "FFBDirtGameFriction", 10 } };
 
   // The preset's values all held
   static bool DirtPresetHolds(Util::Config::Node &config)
   {
     for (const DirtPresetValue &v : kDirtPreset)
-    {
-      bool limit = std::strncmp(v.key, "FFBDirt", 7) != 0;
-      if (!DirtPresetSets(config, v.key))
-        continue;
-      if (config[v.key].ValueAsDefault<int>(limit ? 100 : -1) != v.value)
+      if (config[v.key].ValueAsDefault<int>(-1) != v.value)
         return false;
-    }
     return true;
   }
 
   static void DirtPresetApply(Util::Config::Node &config)
   {
     for (const DirtPresetValue &v : kDirtPreset)
-      if (DirtPresetSets(config, v.key))
-        config.Set(v.key, v.value);
+      config.Set(v.key, v.value);
   }
 
   static void DrawDirtEnhanced(Util::Config::Node &config)
@@ -1992,9 +1975,9 @@ namespace GameMenu
             "handlebar: a centring spring and a pull toward the counter-steer in a slide, both weighed by how hard the "
             "front wheels press on the ground (light over a crest, limp in the air, heavy in a compression); kicks "
             "from bumps under one front wheel; a slam on landing; kicks on wall and car hits. The game's own force, "
-            "spring and rumble are off (raise them to mix them in). Preset: the tuned values, DirectInput's Friction "
-            "at 10 % among them; it unticks once one is changed, and ticking it brings them back. Off: the drive board's "
-            "force as the game sends it.");
+            "spring and rumble are off (raise them to mix them in), its friction at 10 %. Preset: the tuned values; it "
+            "unticks once one is changed, and ticking it brings them back. Off: the drive board's force as the game "
+            "sends it.");
     ImGui::BeginDisabled(!config["FFBDirt"].ValueAsDefault<bool>(false));
     SettingSlider(config, "FFBDirtCentring", "Centring (full lock)", 80, 0, 100, "%d %%");
     SettingSlider(config, "FFBDirtSlide", "Slide (counter-steer pull)", 80, 0, 100, "%d %%");
@@ -2005,11 +1988,11 @@ namespace GameMenu
     SettingSlider(config, "FFBDirtGameForce", "Game force (its torque)", 0, 0, 200, "%d %% of its own");
     SettingSlider(config, "FFBDirtSpring", "Game centring spring", 0, 0, 200, "%d %% of its own");
     SettingSlider(config, "FFBDirtGameRumble", "Game rumble", 0, 0, 100, "%d %% of its own");
+    SettingSlider(config, "FFBDirtGameFriction", "Game friction", 10, 0, 100, "%d %% of its own");
     ImGui::EndDisabled();
     Wrapped("Applied at once. Each in percent of the full force; landings and hits can go past it.");
     ImGui::Spacing();
-    Wrapped("Preset: the tuned values below, plus Friction at 10 % and Vibration at 100 % in the DirectInput force "
-            "sliders (SDL's, with that input system). Changing any of them unticks it; ticking it puts them back.");
+    Wrapped("Preset: the tuned values of these sliders. Changing any of them unticks it; ticking it puts them back.");
     Wrapped("Centring (full lock): the pull back to the middle at full lock, with the front wheels at their usual load "
             "and at speed. Lighter over crests and with the nose up, none in the air, heavier in compressions; a "
             "fifth of it nearly stopped, full from 45 km/h.");
@@ -2024,6 +2007,8 @@ namespace GameMenu
     Wrapped("Game force, Game centring spring, Game rumble: the drive board's own torque, spring and vibration, as the "
             "game sends them, in percent of their own. Off by default (ENHANCED makes the whole force); raise them to "
             "mix the game's in. All three are cut while the car is in the air.");
+    Wrapped("Game friction: the drive board's friction, in percent of its own. More of it hides the bumps and the "
+            "centring.");
   }
 
   // Scud Race's ENHANCED (Model3/ScudFfb.h): read every frame, so applied at once

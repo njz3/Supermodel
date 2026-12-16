@@ -2508,9 +2508,10 @@ void CModel3::RunDirtFfbFrame(void)
   s.gameForce = pct("FFBDirtGameForce", 0, 200);
   s.spring = pct("FFBDirtSpring", 0, 200);
   s.gameRumble = pct("FFBDirtGameRumble", 0, 100);
+  s.gameFriction = pct("FFBDirtGameFriction", 10, 100);
   CDirtFfb::Output out = m_dirtFfb->Frame([this](uint32_t addr) { return (uint32_t) Read32(addr); },
                                           (int) Inputs->steering->value, s);
-  wheelBoard->SetExtras(true, out.add, out.gameScale, out.vibrate, out.vibrateHz, out.springScale, out.rumbleScale);
+  wheelBoard->SetExtras(true, out.add, out.gameScale, out.vibrate, out.vibrateHz, out.springScale, out.rumbleScale, 0.0f, out.frictionScale);
 }
 
 void CModel3::RunDriveBoardFrame(void)
