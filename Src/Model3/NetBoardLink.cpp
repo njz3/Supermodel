@@ -64,6 +64,17 @@ namespace NetBoardProtocol
 
 using namespace NetBoardProtocol;
 
+// An input connection without data for so long gives way to a new one from the
+// same address
+static constexpr std::chrono::seconds STALE_INPUT(3);
+
+// The address without the port
+static std::string PeerHost(const CTCPConnection &connection)
+{
+  const std::string &name = connection.GetPeerName();
+  return name.substr(0, name.rfind(':'));
+}
+
 
 /******************************************************************************
  Send and Receive
@@ -150,10 +161,26 @@ bool CNetBoardLink::OnJoin(const std::shared_ptr<CTCPConnection> &connection)
   std::lock_guard<std::mutex> lock(m_mutex);
   if (m_input && m_input != connection && m_input->IsOpen())
   {
-    ErrorLog("Net board: %s tried to link, but %s is the previous machine. Make sure that each machine has a different next machine.", connection->GetPeerName().c_str(), m_input->GetPeerName().c_str());
-    return false;
+    // The previous machine itself, started again after its power was cut or its
+    // cable pulled: nothing closed the first connection. Ours to the next
+    // machine, the same one in a ring of two, is opened again too
+    if (PeerHost(*m_input) == PeerHost(*connection) && Clock::now() - m_lastInput > STALE_INPUT)
+    {
+      InfoLog("Net board: %s linked again, its former connection is closed.", connection->GetPeerName().c_str());
+      m_input->Close();
+      if (m_output)
+        m_output->Close();
+    }
+    else
+    {
+      ErrorLog("Net board: %s tried to link, but %s is the previous machine. Make sure that each machine has a different next machine.", connection->GetPeerName().c_str(), m_input->GetPeerName().c_str());
+      return false;
+    }
   }
+  if (m_input != connection)
+    m_queue.clear();    // what was left of the former connection
   m_input = connection;
+  m_lastInput = Clock::now();
   m_condition.notify_all();
   return true;
 }
@@ -166,6 +193,7 @@ bool CNetBoardLink::OnData(const std::shared_ptr<CTCPConnection> &connection, co
     ErrorLog("Net board: %s sent data before it linked.", connection->GetPeerName().c_str());
     return false;
   }
+  m_lastInput = Clock::now();
   m_queue.emplace_back(message + sizeof(DataMessage), message + size);
   m_condition.notify_all();
   return true;

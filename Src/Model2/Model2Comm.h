@@ -32,8 +32,14 @@
  *    FC 1          vsync, from the master once per frame; FC 0 comes back to
  *                  the master if a board is not linked: it links the ring again
  *                  (not in MAME)
+ *    (empty)       from a board alone (not in MAME), which tries its connection
  *    id data...    one cabinet's part of the ring buffer (shared memory
  *                  2000-), which each cabinet copies to frame offset (1C0)
+ *
+ * A machine that leaves the ring (closed, started again, in its test menu) does
+ * not stop the others: without data for 10 seconds, or with a connection lost,
+ * each goes on alone, as a ring of one machine, and the ring is linked again
+ * when it is whole (not in MAME, where the others wait for ever).
  *
  * The frames go to the next machine through CNetBoardLink, Supermodel's ring
  * connection (the Network options, as the Model 3 net board). Without the
@@ -93,6 +99,9 @@ public:
 
 private:
   void ReadFGLink();
+  void ReadRing();
+  void GoAlone();
+  void Rejoin();
   int  ReadFrame(int dataSize, bool wait = false);
   void SendData(uint8_t frameType, int frameStart, int frameSize, int dataSize);
   void SendFrame(int dataSize);
@@ -115,6 +124,10 @@ private:
   uint8_t  m_linkCount = 0;
   uint8_t  m_zfgDelay = 0;
   bool     m_relinking = false;   // the master: link frames sent round a running ring
+  unsigned m_relinkTicks = 0;     // since they were sent
+  bool     m_alone = false;       // linked, but the ring is cut
+  unsigned m_aloneTicks = 0;
+  unsigned m_silence = 0;         // vblanks since the last data from the ring
 
   // Linked to itself: the frames sent, received at the next read
   std::deque<std::vector<uint8_t>> m_loopback;

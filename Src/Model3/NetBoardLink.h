@@ -122,6 +122,8 @@ public:
   ~CNetBoardLink(void);
 
 private:
+  using Clock = std::chrono::steady_clock;
+
   bool LinkBroken(void) const;
   bool OnJoin(const std::shared_ptr<CTCPConnection> &connection);
   bool OnData(const std::shared_ptr<CTCPConnection> &connection, const uint8_t *message, size_t size);
@@ -135,6 +137,7 @@ private:
   std::condition_variable m_condition;
   std::shared_ptr<CTCPConnection> m_output;
   std::shared_ptr<CTCPConnection> m_input;
+  Clock::time_point m_lastInput;        // its join or last data
   std::deque<std::vector<uint8_t>> m_queue;
   std::vector<uint8_t> m_received;      // last block that Receive() returned
 

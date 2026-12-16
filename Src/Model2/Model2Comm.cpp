@@ -38,18 +38,16 @@
 #include <cstring>
 #include <thread>
 
-// The output connection opened again at most this often
-static constexpr uint32_t RECONNECT_MS = 1000;
 // The init command's link timer (58 fps * 4 s), and what a slave leaves of it
 // before it asks a running ring for a new link: its game must set the role first
 static constexpr uint16_t LINK_TIMER = 0xe8;
 static constexpr uint16_t ASK_TIMER = LINK_TIMER - 16;
-// Milliseconds on a steady clock (CThread::GetTicks() before upstream removed CThread)
-static uint32_t TicksMS()
-{
-  return uint32_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
-}
-
+// A linked board without data from the others for so long (vblanks) goes on alone, and then sends so often. Longer than
+// the link timer: the others wait for a master whose game starts its board again (Sega Rally's, when a slave comes back)
+static constexpr unsigned SILENCE_TICKS = 10 * 58;
+static constexpr unsigned ALONE_SEND_TICKS = 29;
+// The master's link frames sent again if they have not come round (vblanks)
+static constexpr unsigned RELINK_TICKS = 2 * 58;
 
 CModel2Comm::CModel2Comm() :
     m_shared{},
@@ -76,32 +74,30 @@ void CModel2Comm::Init(std::shared_ptr<CNetServer> server, const std::string &ad
 
 // As CSimNetBoard: the output connection, then the previous machine's. The next
 // machine may close the output connection (it came before that machine could
-// answer, or that machine restarted): it is opened again
+// answer, or that machine restarted): it is opened again. So are both, for as
+// long as the game runs, when a machine leaves the ring
 void CModel2Comm::ConnectProc()
 {
   Thread::SetCurrentName("Model2CommConnect");
-  while (!m_link->Connect())
+  while (!m_quit)
   {
-    if (m_quit)
-      return;
-  }
-  uint32_t lastConnect = TicksMS();
-  while (!m_link->Connected())
-  {
-    if (m_quit)
-      return;
-    if (TicksMS() - lastConnect >= RECONNECT_MS)
+    if (m_link->Connected())
     {
-      m_link->Connect();    // nothing to do while the output connection is open
-      lastConnect = TicksMS();
+      if (!m_connected)
+        InfoLog("Model 2 communication board: connected.");
+      m_connected = true;
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
-    std::this_thread::sleep_for(std::chrono::milliseconds(1));
-    // The next machine closes the connection if our join reaches it before
-    // its own link exists (its server starts first): connect again
-    m_link->Connect();
+    else
+    {
+      m_connected = false;
+      // Nothing to do while the output connection is open. The next machine
+      // closes it if our join reaches it before its own link exists (its
+      // server starts first): connect again
+      m_link->Connect();
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
   }
-  InfoLog("Model 2 communication board: connected.");
-  m_connected = true;
 }
 
 // MAME: both sockets are open (always, linked to itself)
@@ -121,6 +117,7 @@ void CModel2Comm::Reset()
   m_linkTimer = 0;
   m_zfgDelay = 0;
   m_relinking = false;
+  m_alone = false;
   m_loopback.clear();
 }
 
@@ -144,6 +141,8 @@ void CModel2Comm::WriteCN(uint8_t data)
     m_linkCount = 0;
     m_linkTimer = LINK_TIMER;
     m_relinking = false;
+    m_alone = false;
+    m_silence = 0;
     memset(m_shared, 0, sizeof(m_shared));
     m_shared[0x01] = 0x02;
     // frame size 0E00
@@ -292,38 +291,38 @@ void CModel2Comm::Tick()
   // link established
   if (m_linkAlive == 1)
   {
-    do
+    m_relinkTicks++;
+    ReadRing();
+
+    // a machine has left: this one's game goes on without it (it would wait for
+    // ever for the flip gate, which the other machines' data turns)
+    if (m_link && !m_alone && (!m_connected || ++m_silence > SILENCE_TICKS))
+      GoAlone();
+    if (m_alone)
     {
-      // waiting for the vsync (frame sync): the read waits
-      recv = ReadFrame(dataSize, m_linkTimer == 1);
-      while (recv > 0)
+      // a ring of one machine: its own data comes back. Daytona USA's slave
+      // stops during a race if the master's data stands still
+      memcpy(m_buffer0, m_shared + frameStart, frameSize);
+      for (int j = 0; j < frameSize; j++)
+        m_shared[(frameOffset + j) & 0x3fff] = m_buffer0[j];
+      m_shared[3] = 1;
+      m_zfg ^= 1;
+      if (++m_aloneTicks % ALONE_SEND_TICKS == 0)
       {
-        idx = m_buffer0[0];
-        if (idx <= m_linkCount)
+        // the master's vsync, which comes back if the ring is whole again; the
+        // others, an empty frame (the connection breaks if nobody is there)
+        if (isMaster)
         {
-          // into the ring buffer
-          for (int j = 0; j < frameSize; j++)
-            m_shared[(frameOffset + j) & 0x3fff] = m_buffer0[1 + j];
-          m_zfg ^= 1;
-          if (isSlave)
-            SendData(m_linkID, frameStart, frameSize, dataSize);
-          else if (isRelay)
-            SendFrame(dataSize);
+          m_buffer0[0] = 0xfc;
+          m_buffer0[1] = 0x01;
+          SendFrame(dataSize);
         }
-        else if (idx == 0xfc)
-        {
-          // FC: vsync
-          m_linkTimer = 0;
-          if (!isMaster)
-            SendFrame(dataSize);
-          else if (m_buffer0[1] == 0x00)
-            AskRelink(dataSize);
-        }
-        else
-          Relink(isMaster, isSlave, dataSize);
-        recv = ReadFrame(dataSize);
+        else if (m_connected)
+          m_link->Send(nullptr, 0);
       }
-    } while (m_linkTimer == 1 && m_linkAlive == 1);
+      m_zfgDelay = 2;
+      return;
+    }
 
     // wait for the vsync (MAME's -comm_framesync)
     m_linkTimer = m_frameSync ? 1 : 0;
@@ -350,9 +349,13 @@ void CModel2Comm::ReadFGLink()
     m_zfgDelay--;
     return;
   }
-  if (m_linkAlive != 1)
-    return;
+  if (m_linkAlive == 1)
+    ReadRing();
+}
 
+// The linked ring's frames that have arrived (frame sync: up to the vsync)
+void CModel2Comm::ReadRing()
+{
   int frameStart = 0x2000;
   int frameSize = std::min((m_shared[0x13] << 8) | m_shared[0x12], 0x1000);
   int frameOffset = (frameStart | (m_shared[0x15] << 8) | m_shared[0x14]) & 0x3fff;
@@ -364,15 +367,19 @@ void CModel2Comm::ReadFGLink()
 
   do
   {
+    // waiting for the vsync (frame sync): the read waits
     int recv = ReadFrame(dataSize, m_linkTimer == 1);
     while (recv > 0)
     {
       int idx = m_buffer0[0];
       if (idx <= m_linkCount)
       {
+        // into the ring buffer
         for (int j = 0; j < frameSize; j++)
           m_shared[(frameOffset + j) & 0x3fff] = m_buffer0[1 + j];
         m_zfg ^= 1;
+        m_silence = 0;
+        Rejoin();
         if (isSlave)
           SendData(m_linkID, frameStart, frameSize, dataSize);
         else if (isRelay)
@@ -380,11 +387,14 @@ void CModel2Comm::ReadFGLink()
       }
       else if (idx == 0xfc)
       {
+        // FC: vsync
         m_linkTimer = 0;
         if (!isMaster)
           SendFrame(dataSize);
         else if (m_buffer0[1] == 0x00)
           AskRelink(dataSize);
+        else
+          Rejoin();   // it went round linked boards only
       }
       else
         Relink(isMaster, isSlave, dataSize);
@@ -393,15 +403,39 @@ void CModel2Comm::ReadFGLink()
   } while (m_linkTimer == 1 && m_linkAlive == 1);
 }
 
+// The ring is cut: the game runs on, alone in the ring, until the ring is whole
+// again
+void CModel2Comm::GoAlone()
+{
+  if (m_alone)
+    return;
+  InfoLog("Model 2 communication board: a machine has left the link, this one goes on alone until it is back.");
+  m_alone = true;
+  m_aloneTicks = 0;
+  m_relinking = false;
+  m_linkTimer = 0;
+}
+
+void CModel2Comm::Rejoin()
+{
+  if (!m_alone)
+    return;
+  InfoLog("Model 2 communication board: the link is back, id %d of %d.", m_linkID, m_linkCount);
+  m_alone = false;
+  m_silence = 0;
+  m_shared[3] = m_linkCount;
+}
+
 // The master: a board of the running ring is not linked, its game started it
 // again (after the test menu, or a link given up). The link frames go round
 // once more; the other games see no change
 void CModel2Comm::AskRelink(int dataSize)
 {
-  if (m_relinking)
+  if (m_relinking && m_relinkTicks < RELINK_TICKS)
     return;
   InfoLog("Model 2 communication board: a machine was started again, linking it.");
   m_relinking = true;
+  m_relinkTicks = 0;
   m_buffer0[0] = 0xff;
   m_buffer0[1] = 0x01;
   m_buffer0[2] = 0x00;
@@ -440,11 +474,12 @@ void CModel2Comm::Relink(bool isMaster, bool isSlave, int dataSize)
     }
     m_shared[2] = m_linkID;
     m_shared[3] = m_linkCount;
+    Rejoin();
   }
 }
 
 // One frame into m_buffer0: its size, or 0 if there is none (wait: until one
-// arrives or the link breaks)
+// arrives or the ring is cut)
 int CModel2Comm::ReadFrame(int dataSize, bool wait)
 {
   if (!m_link)
@@ -456,20 +491,13 @@ int CModel2Comm::ReadFrame(int dataSize, bool wait)
     memcpy(m_buffer0, frame.data(), std::min<size_t>(frame.size(), sizeof(m_buffer0)));
     return (int) frame.size();
   }
-  if (!m_connected || (!wait && !m_link->CheckDataAvailable()))
+  if (wait && (!m_connected || !m_link->WaitForData(SILENCE_TICKS * 1000 / 58)))
+    GoAlone();    // nothing to wait for
+  if (!m_connected || !m_link->CheckDataAvailable())
     return 0;
   std::vector<uint8_t> &frame = m_link->Receive();
   if (frame.empty())
-  {
-    // the previous machine has gone
-    if (m_linkAlive == 1)
-    {
-      ErrorLog("Model 2 communication board: connection lost.");
-      m_linkAlive = 2;
-      m_linkTimer = 0;
-    }
-    return 0;
-  }
+    return 0;     // a machine alone, trying its connection
   memcpy(m_buffer0, frame.data(), std::min<size_t>(frame.size(), sizeof(m_buffer0)));
   (void) dataSize;
   return (int) frame.size();
