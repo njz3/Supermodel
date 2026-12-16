@@ -1619,7 +1619,10 @@ not.  All options are case sensitive.
                                           a constant FORCE > 0 pushes to the
                                           left (towards +1), the way of the
                                           axes (a DirectInput device then
-                                          receives FORCE * 10000).
+                                          receives FORCE * 10000).  A
+                                          vibration with a frequency of its
+                                          own ends with it, a fifth field:
+                                          '23.0Hz'.
                       servo on|off        Starts or stops the drive board's
                                           journal.
                       servo               The journal: 'FRAME NMI PORT VALUE'
@@ -2497,7 +2500,12 @@ All settings are case sensitive.
                     sets the tuned values, the strengths' defaults
                     below; it unticks as soon as one of them changes, and
                     ticking it again restores them.  The limits per effect
-                    (DirectInputFrictionMax...) are left as they are.
+                    (DirectInputFrictionMax...) are left as they are.  An
+                    earlier version of the preset set the friction limits
+                    to 10: if DirectInputFrictionMax or SDLFrictionMax is
+                    still 10 in the configuration file, put it back to 100,
+                    or the friction is 10 % of 10 % here, and 10 % with
+                    ENHANCED off.
 
     ----------------
 
