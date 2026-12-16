@@ -2016,12 +2016,12 @@ namespace GameMenu
       return;
     Header("Scud Race: ENHANCED");
     SettingCheck(config, "FFBScud", "ENHANCED force feedback", false);
-    Wrapped("Added to the drive board's own force during a race, from the player's car: a pull the way the car slides "
-            "(counter-steer, on top of the game's own slide, never lighter) and the tyres' judder; thuds on car and "
+    Wrapped("Effects during a race, from the player's car, over the drive board's spring and rumble: a pull the way the car slides "
+            "(counter-steer, in place of the game's own slide) and the tyres' judder; thuds on car and "
             "wall hits, a scrape along walls, a shove from a rival alongside; a push at each gear change; a thump on "
             "landing from a jump; grass, the "
-            "gutter by the walls and the run-off under the wheels. The game's own torque is off by default (the drift "
-            "takes its place; raise Game force to mix them). Off: the drive board's force as the game sends it.");
+            "gutter by the walls and the run-off under the wheels. The game's own torque is off by default (raise Game force "
+            "to add it). Off: the drive board's force as the game sends it.");
     ImGui::BeginDisabled(!config["FFBScud"].ValueAsDefault<bool>(false));
     SettingSlider(config, "FFBScudGameForce", "Game force (its torque)", 0, 0, 200, "%d %% of its own");
     SettingSlider(config, "FFBScudSpring", "Game centring spring", 100, 0, 200, "%d %% of its own");

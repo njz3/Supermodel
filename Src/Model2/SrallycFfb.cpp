@@ -86,6 +86,7 @@ CSrallycFfb::Output CSrallycFfb::Frame(const std::function<uint32_t(uint32_t)> &
   if (state != 3 && state != 5)
   {
     m_sndLast = -1, m_gearLast = 0, m_wasAir = false, m_maxAir = 0, m_touching = false, m_airK = 1.0;
+    m_speed = m_spT = 0.0, m_wallFrames = 0;   // (the next race starts from a standstill)
     m_hum = m_wob = m_jud = m_rub = m_shove = m_scrape = m_buzz = 0.0;
     m_lastWheel = wheel;
     return out;
@@ -154,6 +155,8 @@ CSrallycFfb::Output CSrallycFfb::Frame(const std::function<uint32_t(uint32_t)> &
       m_speed += (d / dt - m_speed) * 0.3;
     m_spLast[0] = pos[0][0], m_spLast[1] = pos[0][2], m_spT = t;
   }
+  else if (t - m_spT > 60.0)   // not moved for a few frames: stopped
+    m_speed *= 0.7;
   if (pos[0][1] != m_yLast)
   {
     for (int i = 3; i > 0; i--)

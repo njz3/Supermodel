@@ -2412,11 +2412,13 @@ All settings are case sensitive.
     Argument:       Boolean (false by default).  Command line:
                     -ffb-scud-enhanced, -no-ffb-scud-enhanced.
 
-    Description:    Scud Race (scud and scudau) only: ENHANCED, effects added
-                    to the drive board's own force during a race, from the
-                    player's car in the game's RAM: a pull the way the car
-                    slides (counter-steer), growing with the slide angle, on
-                    top of the game's own slide (never lighter), and the
+    Description:    Scud Race (scud and scudau) only: ENHANCED, effects played
+                    over the drive board's spring and rumble during a
+                    race, from the player's car in the game's RAM: a pull
+                    the way the car
+                    slides (counter-steer), growing with the slide angle, in
+                    place of the game's own slide (the board's torque is off
+                    by default: FFBScudGameForce adds it back), and the
                     tyres juddering while they slide, either way (a square
                     wave in the force, as the Sega Rally 1 FFB mod's: from a
                     3 degree slide, full from 8; growing with speed from

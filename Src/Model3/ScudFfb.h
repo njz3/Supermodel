@@ -39,8 +39,8 @@
  *
  * The parts:
  *   drift      a pull the way the car slides (counter-steer), growing with
- *              the slide angle: on top of the game's own slide, never
- *              lighter
+ *              the slide angle: in place of the game's own slide (its
+ *              torque off by default: game force), or on top of it
  *   scrub      the tyres juddering while they slide (a square wave in the
  *              force, as the Sega Rally 1 FFB mod's)
  *   hits       a thud on a car or wall hit, the way the car was knocked (a car's

@@ -494,8 +494,9 @@ void CModel2DriveBoard::ResendForceFeedback(void)
     return;
   INT8 force = m_lastForce;
   UINT8 vibrate = m_lastVibrate;
+  float hz = m_lastVibrateHz;
   StopForce();
   SendPanelSpring();
   SendForce(force);
-  SendVibrate(vibrate);
+  SendVibrate(vibrate, hz);
 }

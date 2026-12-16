@@ -906,7 +906,7 @@ void CSDLInputSystem::VibrationEffect(float strength, int joyNum, float hz)
   else
   {
     if (strength != 0.0f)
-      SDL_HapticRumblePlay(m_SDLHapticDatas[joyNum].SDLhaptic, strength, 0);
+      SDL_HapticRumblePlay(m_SDLHapticDatas[joyNum].SDLhaptic, strength, SDL_HAPTIC_INFINITY);   // (until stopped, as the effect above)
     else
       SDL_HapticRumbleStop(m_SDLHapticDatas[joyNum].SDLhaptic);
   }
