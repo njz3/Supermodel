@@ -2345,10 +2345,11 @@ All settings are case sensitive.
     Argument:       Boolean (false by default).  Command line:
                     -ffb-srallyc-enhanced, -no-ffb-srallyc-enhanced.
 
-    Description:    Sega Rally Championship (srallyc and its clones) only:
-                    ENHANCED, effects added to the drive board's own force from
-                    the game's RAM, as the Sega Rally PC port's FFB extras
-                    mod has them.  A thud on landing a jump (8 frames or more
+    Description:    Sega Rally Championship (srallyc, srallycb and
+                    srallycdx; not srallycc and srallycdxa, whose RAM is
+                    laid out differently) only: ENHANCED, effects added to
+                    the drive board's own force from the game's RAM, as the
+                    Sega Rally PC port's FFB extras mod has them.  A thud on landing a jump (8 frames or more
                     in the air), stronger the faster the car falls; the same
                     thud on a wall hit (the game's wall flag or crash sound),
                     away from the side hit, then a scrape while the car
@@ -2442,14 +2443,14 @@ All settings are case sensitive.
                     FFBScudGameForce, FFBScudSpring, FFBScudGameRumble
 
     Argument:       Integers, percent of the full force: 100, 50, 150, 110,
-                    35, 40, 30, 50, 100, 45, 50, 40, 100, 100 and 100
+                    35, 40, 30, 50, 100, 45, 50, 40, 0, 100 and 100
                     by default (the hits, the gear shift, the landings, the game force and its spring up
                     to 200, the rest 100).
 
     Description:    FFBScud's strengths.  FFBScudGameForce: the board's
                     torque (its slides and pushes) in a race, in percent,
-                    set to 0 when ENHANCED is ticked in the menu (the drift
-                    taking its place; raised again to mix the two);
+                    off by default (the drift taking its place; raised to
+                    mix the two);
                     FFBScudCarShove and FFBScudCarRub: a rival alongside as
                     a pull or as a rumble (0 either for the other alone);
                     FFBScudSpring: its centring spring (faded in and out
@@ -2492,8 +2493,8 @@ All settings are case sensitive.
                     10 % (FFBDirtGameFriction).  false: the drive
                     board's force alone.  Set in the settings menu's Force
                     feedback page ("Dirt Devils: ENHANCED"); applied at
-                    once.  The menu's Preset box next to it (ticked with
-                    ENHANCED) sets the tuned values, the strengths' defaults
+                    once.  The menu's Preset box next to it
+                    sets the tuned values, the strengths' defaults
                     below; it unticks as soon as one of them changes, and
                     ticking it again restores them.  The limits per effect
                     (DirectInputFrictionMax...) are left as they are.

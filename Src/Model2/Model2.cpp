@@ -3485,6 +3485,7 @@ Result CModel2::Init(const Game &game, const ROMSet &rom_set)
   m_rchase2Drive = game.name == "rchase2" || game.parent == "rchase2";
   // The wheel drive board, if its ROM is there (optional, as Model 3's) and
   // force feedback is on (without, the game runs as with no board)
+  m_srallycBoard = nullptr;
   m_wheelBoard.reset();
   m_driveOutputs = m_driveBoard.present || game.driveboard_type == Game::DRIVE_BOARD_WHEEL;
   if (game.driveboard_type == Game::DRIVE_BOARD_WHEEL && m_config["ForceFeedback"].ValueAsDefault<bool>(false))
@@ -3519,7 +3520,7 @@ Result CModel2::Init(const Game &game, const ROMSet &rom_set)
           board->SimulateWithoutROM(clutchProgram);
           InfoLog("Drive board ROM (%s) missing: its program is simulated.", family == "daytona" ? "EPR-16488A" : "EPR-17891");
         }
-        if (family == "srallyc")
+        if (CSrallycFfb::Supports(game))
           m_srallycBoard = board.get();
         m_wheelBoard = std::move(board);
       }

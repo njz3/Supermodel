@@ -54,6 +54,8 @@
 #include <cstdint>
 #include <functional>
 
+struct Game;
+
 class CSrallycFfb
 {
 public:
@@ -69,6 +71,10 @@ public:
     float vibrate = 0.0f;   // the textures' vibration (0..1), played by the wheel
     float vibrateHz = 0.0f; // at this frequency
   };
+
+  // srallyc, srallycb and srallycdx (the same RAM): not srallycc nor srallycdxa, which have variables moved in the
+  // scratch RAM (Src/Telemetry/Model2Games.cpp), those read here not found yet
+  static bool Supports(const Game &game);
 
   void Reset(void);
   // After the main board's frame: the game's state (read32 a word of its memory), the wheel (0-255), the board's last

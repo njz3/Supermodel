@@ -75,7 +75,7 @@ public:
   {
     int drift = 100, scrub = 50, carHit = 150, wallHit = 110, wallScrape = 35, carShove = 40, carRub = 30, gear = 50;
     int grass = 45, gutter = 50, runoff = 40, landing = 100;
-    int gameForce = 100, spring = 100, gameRumble = 100;
+    int gameForce = 0, spring = 100, gameRumble = 100;
   };
   struct Output
   {

@@ -1148,8 +1148,11 @@ void CWheelBoard::ResendForceFeedback(void)
   SendSelfCenter(selfCenter);
   SendFriction(friction);
   SendDamper(damper);
-  SendConstantForce(m_constForce * m_servoGain / 0x7F);
-  SendVibrate(m_vibrate * m_servoGain / 0x7F);
+  if (!m_extrasOn)   // (with the extras on, scaled and mixed with them by the next frame's UpdateForceFeedback)
+  {
+    SendConstantForce(m_constForce * m_servoGain / 0x7F);
+    SendVibrate(m_vibrate * m_servoGain / 0x7F);
+  }
   if (m_enhanced)
   {
     // The ENHANCED model's effects (the board's above only kept): from scratch at the next frame

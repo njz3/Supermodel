@@ -2708,7 +2708,7 @@ Util::Config::Node DefaultConfig()
   config.Set("FFBScudGrass", 45u, "ForceFeedback", 0u, 100u);
   config.Set("FFBScudGutter", 50u, "ForceFeedback", 0u, 100u);
   config.Set("FFBScudRunoff", 40u, "ForceFeedback", 0u, 100u);
-  config.Set("FFBScudGameForce", 100u, "ForceFeedback", 0u, 200u);
+  config.Set("FFBScudGameForce", 0u, "ForceFeedback", 0u, 200u);
   config.Set("FFBScudSpring", 100u, "ForceFeedback", 0u, 200u);
   config.Set("FFBScudGameRumble", 100u, "ForceFeedback", 0u, 100u);
   config.Set("FFBDirt", false, "ForceFeedback");

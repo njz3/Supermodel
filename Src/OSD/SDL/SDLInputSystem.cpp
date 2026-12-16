@@ -813,6 +813,7 @@ void CSDLInputSystem::StopVibrationforce(int joyNum)
   if (SDL_HapticEffectSupported(m_SDLHapticDatas[joyNum].SDLhaptic, &eff))
   {
     SDL_HapticUpdateEffect(m_SDLHapticDatas[joyNum].SDLhaptic, m_SDLHapticDatas[joyNum].effectVibrationID, &eff);
+    m_SDLHapticDatas[joyNum].vibrationPlaying = false;   // (it ends after its length: started again by the next vibration)
   }
   else
   {
@@ -893,9 +894,14 @@ void CSDLInputSystem::VibrationEffect(float strength, int joyNum, float hz)
 
   if (SDL_HapticEffectSupported(m_SDLHapticDatas[joyNum].SDLhaptic, &eff))
   {
-    SDL_HapticUpdateEffect(m_SDLHapticDatas[joyNum].SDLhaptic, m_SDLHapticDatas[joyNum].effectVibrationID, &eff);
-
-    SDL_HapticRunEffect(m_SDLHapticDatas[joyNum].SDLhaptic, m_SDLHapticDatas[joyNum].effectVibrationID, 1);
+    // Started only if it is not playing: its strength and frequency can change every frame, and starting it each time
+    // would restart the sine's phase, a push to one side instead of a vibration
+    hapticInfo &haptic = m_SDLHapticDatas[joyNum];
+    bool updated = SDL_HapticUpdateEffect(haptic.SDLhaptic, haptic.effectVibrationID, &eff) == 0;
+    if (!updated || strength == 0.0f)
+      haptic.vibrationPlaying = false;
+    else if (!haptic.vibrationPlaying)
+      haptic.vibrationPlaying = SDL_HapticRunEffect(haptic.SDLhaptic, haptic.effectVibrationID, 1) == 0;
   }
   else
   {

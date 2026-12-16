@@ -88,6 +88,7 @@ private:
 		SDL_Haptic* SDLhaptic = NULL;
 		int effectConstantForceID = -1;
 		int effectVibrationID = -1;
+		bool vibrationPlaying = false;	// started, and not stopped since
 		int effectSpringForceID = -1;
 		int effectFrictionForceID = -1;
 		int effectDamperForceID = -1;

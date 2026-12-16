@@ -2472,7 +2472,7 @@ void CModel3::RunScudFfbFrame(void)
   s.grass = pct("FFBScudGrass", 45, 100);
   s.gutter = pct("FFBScudGutter", 50, 100);
   s.runoff = pct("FFBScudRunoff", 40, 100);
-  s.gameForce = pct("FFBScudGameForce", 100, 200);
+  s.gameForce = pct("FFBScudGameForce", 0, 200);
   s.spring = pct("FFBScudSpring", 100, 200);
   s.gameRumble = pct("FFBScudGameRumble", 100, 100);
   CScudFfb::Output out = m_scudFfb->Frame([this](uint32_t addr) { return (uint32_t) Read32(addr); },

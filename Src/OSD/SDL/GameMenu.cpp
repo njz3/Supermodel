@@ -1962,9 +1962,7 @@ namespace GameMenu
     if (s_game.name != "dirtdvls" && s_game.parent != "dirtdvls")
       return;
     Header("Dirt Devils: ENHANCED");
-    // (ticked: the preset applied with it)
-    if (SettingCheck(config, "FFBDirt", "ENHANCED force feedback", false) && config["FFBDirt"].ValueAsDefault<bool>(false))
-      DirtPresetApply(config);
+    SettingCheck(config, "FFBDirt", "ENHANCED force feedback", false);
     ImGui::SameLine();
     ImGui::BeginDisabled(!config["FFBDirt"].ValueAsDefault<bool>(false));
     bool preset = DirtPresetHolds(config);
@@ -2017,17 +2015,15 @@ namespace GameMenu
     if (s_game.name != "scud" && s_game.name != "scudau")
       return;
     Header("Scud Race: ENHANCED");
-    // (ticked: the game's own torque to 0, ENHANCED's drift taking its place; Game force brings it back)
-    if (SettingCheck(config, "FFBScud", "ENHANCED force feedback", false) && config["FFBScud"].ValueAsDefault<bool>(false))
-      config.Set("FFBScudGameForce", 0);
+    SettingCheck(config, "FFBScud", "ENHANCED force feedback", false);
     Wrapped("Added to the drive board's own force during a race, from the player's car: a pull the way the car slides "
             "(counter-steer, on top of the game's own slide, never lighter) and the tyres' judder; thuds on car and "
             "wall hits, a scrape along walls, a shove from a rival alongside; a push at each gear change; a thump on "
             "landing from a jump; grass, the "
-            "gutter by the walls and the run-off under the wheels. Ticking it sets Game force to 0 (the drift takes its "
-            "place; raise it to mix them). Off: the drive board's force as the game sends it.");
+            "gutter by the walls and the run-off under the wheels. The game's own torque is off by default (the drift "
+            "takes its place; raise Game force to mix them). Off: the drive board's force as the game sends it.");
     ImGui::BeginDisabled(!config["FFBScud"].ValueAsDefault<bool>(false));
-    SettingSlider(config, "FFBScudGameForce", "Game force (its torque)", 100, 0, 200, "%d %% of its own");
+    SettingSlider(config, "FFBScudGameForce", "Game force (its torque)", 0, 0, 200, "%d %% of its own");
     SettingSlider(config, "FFBScudSpring", "Game centring spring", 100, 0, 200, "%d %% of its own");
     SettingSlider(config, "FFBScudGameRumble", "Game rumble", 100, 0, 100, "%d %% of its own");
     SettingSlider(config, "FFBScudDrift", "Drift (counter-steer pull)", 100, 0, 100, "%d %%");
@@ -2049,7 +2045,7 @@ namespace GameMenu
   // Sega Rally Championship's ENHANCED (Model2/SrallycFfb.h): read every frame, so applied at once
   static void DrawSrallycEnhanced(Util::Config::Node &config)
   {
-    if (s_game.name != "srallyc" && s_game.parent != "srallyc")
+    if (s_game.name != "srallyc" && s_game.name != "srallycb" && s_game.name != "srallycdx")   // (CSrallycFfb::Supports)
       return;
     Header("Sega Rally: ENHANCED");
     SettingCheck(config, "FFBSrallyc", "ENHANCED force feedback", false);

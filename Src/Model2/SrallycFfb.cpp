@@ -35,11 +35,18 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "Game.h"
+
 namespace
 {
   constexpr double FRAME_MS = 1000.0 / 57.5;   // Model 2's frame
   constexpr uint32_t AIR = 0x214250, SURFACE = 0x214208, SLIDE = 0x214254, WALL = 0x2142C8, IMPACT = 0x2142D0,
                      GEAR = 0x2142EC, COURSE = 0x214354, GAME_STATE = 0x2020AC, SOUND_RING = 0x20B100, SOUND_WRITE = 0x20B184, CARS = 0x500000;
+}
+
+bool CSrallycFfb::Supports(const Game &game)
+{
+  return game.name == "srallyc" || game.name == "srallycb" || game.name == "srallycdx";
 }
 
 void CSrallycFfb::Reset(void)
