@@ -2775,6 +2775,9 @@ double CModel2::GetNativeRefreshRateHz(void) const
 
 void CModel2::RunFrame(void)
 {
+  if (m_comm.TakeRestart())
+    Reset();
+
   UpdateInputs();
 
   for (m_line = 0; m_line < TOTAL_LINES; m_line++)
@@ -3542,7 +3545,7 @@ Result CModel2::Init(const Game &game, const ROMSet &rom_set)
   // (the Network options, as the Model 3 net board), else to itself
   if (m_server && m_game.netboard_present)
     m_comm.Init(m_server, m_config["AddressOut"].ValueAs<std::string>(), (uint16_t) m_config["PortOut"].ValueAs<unsigned>(),
-                m_config["Model2CommFrameSync"].ValueAsDefault<bool>(false));
+                m_config["Model2CommFrameSync"].ValueAsDefault<bool>(false), m_game.parent.empty() ? m_game.name : m_game.parent);
 
   constexpr double OUTPUT_BLACK = 64.0, OUTPUT_WHITE = 255.0;
 

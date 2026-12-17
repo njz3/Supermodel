@@ -30,7 +30,10 @@
  *    FF id         link setup from the master; each slave takes the next id
  *    FE count      link established
  *    FD status     the master's 10 status bytes (shared memory 06-0F)
- *    FC            vsync, from the master once per frame
+ *    FC 1          vsync, from the master once per frame; FC 0 comes back to
+ *                  the master if a board is not linked: it links the ring again
+ *                  (2: a board that does not ask yet; not in MAME)
+ *    (empty)       from a board alone (not in MAME), which tries its connection
  *    id data...    one cabinet's part of the ring buffer (1C4 bytes from
  *                  shared memory 10), which each cabinet stores in its slot
  *                  10 + id * 1C4
@@ -38,6 +41,9 @@
  * The game sets the role in shared memory 01 (1 master, 2 slave, 0 relay) and
  * the board reports the link in 00 (5 linking, 1 established, FF failed), the
  * id in 02, the number of cabinets in 03; 04 is the game's ready-to-send flag.
+ *
+ * A machine that leaves the ring does not stop the others, and is linked again
+ * when it is back: see Model2Comm.h (not in MAME).
  *
  * The frames go to the next machine through CNetBoardLink, as the Model 2
  * board's (the Network options). Without the network the board is linked to
@@ -57,6 +63,7 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 class CBlockFile;
@@ -77,22 +84,37 @@ public:
   void Tick();
 
   void Reset();
+
+  // Virtua Racing and Wing War wait for ever for a machine that has left their
+  // game: once it is back, this one has to start again too. The model asks
+  // before a frame, and resets
+  bool TakeRestart() { return std::exchange(m_restart, false); }
+
   void SaveState(CBlockFile *file);
   void LoadState(CBlockFile *file);
 
   /*
-   * Init(server, address, port, frameSync):
+   * Init(server, address, port, frameSync, game):
    *
    * With a server, frames go to the next machine at address:port; without
    * one the board is linked to itself. frameSync: MAME's -comm_framesync, the
-   * machines wait for each other's vsync (lock step).
+   * machines wait for each other's vsync (lock step). game: the (parent) ROM
+   * set, for a machine started again alone.
    */
-  void Init(std::shared_ptr<CNetServer> server, const std::string &address, uint16_t port, bool frameSync);
+  void Init(std::shared_ptr<CNetServer> server, const std::string &address, uint16_t port, bool frameSync, const std::string &game);
 
   CModel1Comm();
   ~CModel1Comm();
 
 private:
+  void ReadRing();
+  void GoAlone();
+  void Rejoin();
+  bool MayRelink();
+  bool Playing(int frameOffset) const;
+  void AskRelink();
+  void Relink(bool isMaster, bool isSlave);
+  unsigned RoundsWaiting();
   int  ReadFrame(bool wait = false);
   void SendData(uint8_t frameType, int frameStart, int frameSize);
   void SendFrame();
@@ -114,12 +136,25 @@ private:
   uint8_t  m_linkAlive = 0;       // 0 linking, 1 established, 2 failed
   uint8_t  m_linkID = 0;
   uint8_t  m_linkCount = 0;
+  bool     m_relinking = false;   // the master: link frames sent round a running ring
+  unsigned m_relinkTicks = 0;     // since they were sent
+  bool     m_alone = false;       // linked, but the ring is cut
+  unsigned m_aloneTicks = 0;
+  unsigned m_silence = 0;         // vblanks since the last frames from the ring
+  unsigned m_lateTicks = 0;       // linked to a ring that was running: vblanks left (WINGWAR_STATE)
+  bool     m_wingWar = false;
+  bool     m_playing = false;       // a game under way (VR_PLAY, WINGWAR_PLAY)
+  bool     m_playingLinked = false; // and another machine is in it
+  uint8_t  m_lastData[0x1000]{};    // the game's data at the last vblank
+  unsigned m_stillTicks = 0;        // vblanks since it changed
+  bool     m_restart = false;       // see TakeRestart()
 
   // Linked to itself: the frames sent, received at the next read
   std::deque<std::vector<uint8_t>> m_loopback;
 
   // Linked to other machines
   std::unique_ptr<CNetBoardLink> m_link;
+  std::deque<std::vector<uint8_t>> m_arrived;
   std::thread m_connectThread;
   std::atomic_bool m_connected = false;
   std::atomic_bool m_quit = false;
