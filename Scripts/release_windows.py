@@ -12,10 +12,14 @@ build, in MSVC/x64/Release/, is left alone.
 The 32-bit ASPI DLL for Real3D Pro-1000 host programs, wnaspi32.dll, which the official package carries beside
 supermodel.exe (Makefiles/Makefile.Win32 builds it with a 32-bit MinGW), is built with MSVC's x86 compiler and its C
 run-time linked in, in MSVC/x86/ReleaseStatic/. CHANGES.txt comes from Scripts/changelog.sh, which needs bash (Git
-for Windows)."""
+for Windows).
+
+The folder the sources are in is kept out of the programs: the compiler cuts it from the file names the assertions
+carry, the linker writes the name of the .pdb file alone, and no package is made if a path of it is left."""
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,6 +33,10 @@ VSWHERE = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x
                        "Microsoft Visual Studio", "Installer", "vswhere.exe")
 # The system libraries SDL2 and SDL2_net need once linked in
 STATIC_LIBS = "setupapi.lib winmm.lib imm32.lib version.lib ws2_32.lib iphlpapi.lib"
+# No build path in the programs. /d1trimfile, which Microsoft does not document, wants the final backslash (doubled
+# before the quote); %_PDB% is for the linker itself
+TRIM = f'"/d1trimfile:{REPO}{os.sep}{os.sep}"'
+PDB_NAME = "/PDBALTPATH:%_PDB%"
 
 
 def git(*args):
@@ -84,11 +92,12 @@ def build(rev):
     cl = {"CL": f'/DSUPERMODEL_GIT_REVISION#\\"{rev}\\"'}
     # SDL2 and SDL2_net as static libraries, without their DLL exports
     for project in ("SDL\\SDL.vcxproj", "SDLnet\\SDL_net.vcxproj"):
-        msbuild(env, project, {**cl, "_CL_": "/MT /UDLL_EXPORT"}, "/p:ConfigurationType=StaticLibrary")
+        msbuild(env, project, {**cl, "_CL_": f"/MT /UDLL_EXPORT {TRIM}"}, "/p:ConfigurationType=StaticLibrary")
     # The other libraries are static already
     for project in ("ZLib\\ZLib.vcxproj", "SDLmain\\SDLmain.vcxproj", "Musashi68K\\Musashi68K.vcxproj"):
-        msbuild(env, project, {**cl, "_CL_": "/MT"})
-    msbuild(env, "Supermodel.vcxproj", {**cl, "_CL_": "/MT", "_LINK_": STATIC_LIBS}, "/p:BuildProjectReferences=false")
+        msbuild(env, project, {**cl, "_CL_": f"/MT {TRIM}"})
+    msbuild(env, "Supermodel.vcxproj", {**cl, "_CL_": f"/MT {TRIM}", "_LINK_": f"{STATIC_LIBS} {PDB_NAME}"},
+            "/p:BuildProjectReferences=false")
     build_wnaspi32()
 
 
@@ -103,8 +112,32 @@ def build_wnaspi32():
     exe = shutil.which("cl", path=env.get("Path", env.get("PATH", "")))
     subprocess.run([exe, "/nologo", "/LD", "/MT", "/O2", "/EHsc", "/std:c++17", "/W3", "/I" + os.path.join(REPO, "Src"),
                     os.path.join(src, "wnaspi32.cpp"), os.path.join(src, "ConnectDialog.cpp"), "/Fe:wnaspi32.dll",
-                    "/link", "/DEF:" + os.path.join(src, "wnaspi32.def"), "ws2_32.lib", "user32.lib"],
-                   cwd=OUT32, env=env, check=True)
+                    "/link", "/DEF:" + os.path.join(src, "wnaspi32.def"), "ws2_32.lib", "user32.lib", PDB_NAME],
+                   cwd=OUT32, env={**env, "_CL_": TRIM}, check=True)
+
+
+def check_paths(program):
+    """Stop if a program names the folder the sources are in, or the user's: in 8-bit text or in UTF-16 (the
+    assertions), with either slash, in any case."""
+    with open(program, "rb") as f:
+        data = f.read().lower().replace(b"/", b"\\")
+    for folder in (REPO, os.path.expanduser("~")):
+        for encoding in ("utf-8", "utf-16-le"):
+            n = data.count((folder.rstrip("\\") + "\\").lower().encode(encoding))
+            if n:
+                sys.exit(f"{program}: {n} paths in {folder} ({encoding}), no package made")
+
+
+def neutral_changes(text):
+    """The change log, from the commit messages, with the private names of this computer's git configuration replaced:
+    git config --local --add release.changesReplace "<regular expression>=><replacement>", in order, in any case."""
+    rules = subprocess.run(["git", "-C", REPO, "config", "--get-all", "release.changesReplace"],
+                           capture_output=True, text=True).stdout.splitlines()
+    print(f"CHANGES.txt: {len(rules)} name replacements (git config release.changesReplace)")
+    for rule in rules:
+        pattern, replacement = rule.split("=>", 1)
+        text = re.sub(pattern, replacement, text, flags=re.I)
+    return text
 
 
 def package(v):
@@ -137,6 +170,11 @@ def package(v):
                                                 "bash.exe")
     if os.path.exists(bash):
         subprocess.run([bash, "Scripts/changelog.sh", f"pkg/supermodel-{v}/CHANGES.txt"], cwd=REPO, check=True)
+        changes = os.path.join(stage, "CHANGES.txt")
+        with open(changes, encoding="utf-8", errors="surrogateescape", newline="") as f:
+            text = neutral_changes(f.read())
+        with open(changes, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+            f.write(text)
     else:
         print("bash not found: no CHANGES.txt", file=sys.stderr)
     if os.path.exists(zip_path):
@@ -161,6 +199,9 @@ def main():
         print(f"warning: the working tree has changes that {rev} does not name", file=sys.stderr)
     if not a.skip_build:
         build(rev)
+    for program in (os.path.join(OUT, "Supermodel.exe"), os.path.join(OUT32, "wnaspi32.dll")):
+        if os.path.exists(program):
+            check_paths(program)
     v = built_version()
     print("Supermodel", v)
     zip_path = package(v)

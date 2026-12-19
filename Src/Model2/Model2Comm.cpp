@@ -37,6 +37,7 @@
 #include <chrono>
 #include <climits>
 #include <cstring>
+#include <map>
 #include <thread>
 
 // The init command's link timer (58 fps * 4 s), and what a slave leaves of it
@@ -54,6 +55,32 @@ static constexpr unsigned RELINK_TICKS = 2 * 58;
 static constexpr unsigned CLOSED_FLIPS = 8;
 static constexpr unsigned SLAVE_FLIPS = LINK_TIMER;
 
+// The start of these games waits for the others to reach each step of it, told
+// by these bits of their data. A game that has started never goes through them
+// again, and a machine started again alone would wait for ever: for a time
+// after its link (vblanks, 22 s) it sees its own step in the others' data.
+// Then bits that are set in a race, for the games whose race does not go on when
+// a machine is linked again (see MayRelink()). Last, the games that cannot be
+// played on a slave without its master: they wait for ever (see Relink())
+static const std::map<std::string, CModel2Comm::GameState> GAME_STATES =
+{
+  { "indy500",  { 0x10, 0x0f, 0x19, 0x01, true } },
+  { "manxtt",   { 0x04, 0xff, 0x00, 0x00, true } },
+  { "motoraid", { 0x12, 0x0f, 0x00, 0x00, true } },   // the other bits: the cabinet's number
+  { "overrev",  { 0x00, 0x00, 0x0c, 0xff } },
+  { "sgt24h",   { 0x02, 0xff, 0x00, 0x00, true } },
+  { "srallyc",  { 0x00, 0x00, 0x00, 0x00, true } },
+  { "stcc",     { 0x05, 0xff } },
+  { "von",      { 0x00, 0x00, 0x00, 0x00, true } },
+};
+static constexpr unsigned LATE_TICKS = 22 * 58;
+// Such a game's own block (up to the frame offset) keeps still while it waits:
+// for this long (vblanks, 30 s: longer than a CONTINUE screen), it waits for a
+// machine that has left. Some counters run on then: one byte in Indy 500, four in
+// Virtual On. (Over Rev's race alone changes as little)
+static constexpr unsigned STILL_TICKS = 30 * 58;
+static constexpr int      STILL_BYTES = 4;
+
 CModel2Comm::CModel2Comm() :
     m_shared{},
     m_buffer0{}
@@ -67,9 +94,12 @@ CModel2Comm::~CModel2Comm()
     m_connectThread.join();
 }
 
-void CModel2Comm::Init(std::shared_ptr<CNetServer> server, const std::string &address, uint16_t port, bool frameSync)
+void CModel2Comm::Init(std::shared_ptr<CNetServer> server, const std::string &address, uint16_t port, bool frameSync, const std::string &game)
 {
   m_frameSync = frameSync;
+  auto it = GAME_STATES.find(game);
+  if (it != GAME_STATES.end())
+    m_gameState = it->second;
   if (server)
   {
     m_link = std::make_unique<CNetBoardLink>(server, address, port);
@@ -146,6 +176,9 @@ void CModel2Comm::WriteCN(uint8_t data)
     m_linkCount = 0;
     m_linkTimer = LINK_TIMER;
     m_flips = 0;
+    m_lateTicks = 0;
+    m_playing = false;
+    m_stillTicks = 0;
     m_relinking = false;
     m_alone = false;
     m_silence = 0;
@@ -224,6 +257,7 @@ void CModel2Comm::Tick()
             // the master gets the first id and starts the next state
             m_linkID = 1;
             m_linkCount = m_buffer0[1];
+            m_lateTicks = m_buffer0[3] ? LATE_TICKS : 0;
             m_linkTimer = 0;
           }
           else
@@ -237,6 +271,7 @@ void CModel2Comm::Tick()
         else if (idx == 0xfe)
         {
           // FE: link size
+          m_lateTicks = m_buffer0[3] ? LATE_TICKS : 0;
           if (isSlave)
           {
             m_linkID = m_buffer0[1];
@@ -259,9 +294,12 @@ void CModel2Comm::Tick()
         else if (idx == 0xfc && !isMaster)
         {
           // FC: the ring runs without this board, which was started again: it
-          // passes the vsync on, marked, for the master to link the ring again
+          // passes the vsync on, marked: 2 first, then 0 for the master to link
+          // the ring again
           if (m_linkTimer <= ASK_TIMER)
             m_buffer0[1] = 0x00;
+          else if (m_buffer0[1] != 0x00)
+            m_buffer0[1] = 0x02;
           SendFrame(dataSize);
         }
 
@@ -277,6 +315,7 @@ void CModel2Comm::Tick()
           m_buffer0[0] = 0xff;
           m_buffer0[1] = 0x01;
           m_buffer0[2] = 0x00;
+          m_buffer0[3] = 0x00;
           SendFrame(dataSize);
         }
         else if (m_linkTimer == 0)
@@ -285,6 +324,7 @@ void CModel2Comm::Tick()
           m_buffer0[0] = 0xfe;
           m_buffer0[1] = m_linkCount;
           m_buffer0[2] = m_linkCount;
+          m_buffer0[3] = m_lateTicks > 0;
           SendFrame(dataSize);
           InfoLog("Model 2 communication board: link established, id %d of %d.", m_linkID, m_linkCount);
           m_linkAlive = 1;
@@ -304,6 +344,16 @@ void CModel2Comm::Tick()
   if (m_linkAlive == 1)
   {
     m_relinkTicks++;
+    if (m_lateTicks > 0)
+      m_lateTicks--;
+
+    m_playing = (m_shared[0x2000 + m_gameState.playOffset] & m_gameState.playMask) != 0;
+    int ownSize = frameOffset > frameStart && frameOffset - frameStart < frameSize ? frameOffset - frameStart : frameSize;
+    int changed = 0;
+    for (int j = 0; j < ownSize && changed <= STILL_BYTES; j++)
+      changed += m_lastData[j] != m_shared[frameStart + j];
+    m_stillTicks = changed <= STILL_BYTES ? m_stillTicks + 1 : 0;
+    memcpy(m_lastData, m_shared + frameStart, frameSize);
     m_roundRead = false;
     ReadRing();
 
@@ -396,6 +446,12 @@ void CModel2Comm::ReadRing()
         // into the ring buffer
         for (int j = 0; j < frameSize; j++)
           m_shared[(frameOffset + j) & 0x3fff] = m_buffer0[1 + j];
+        // a late board's game: the others are where it is
+        if (m_lateTicks > 0 && m_gameState.mask)
+        {
+          uint8_t &state = m_shared[(frameOffset + m_gameState.offset) & 0x3fff];
+          state = (state & ~m_gameState.mask) | (m_shared[0x2000 + m_gameState.offset] & m_gameState.mask);
+        }
         m_zfg ^= 1;
         data = true;
         m_silence = 0;
@@ -413,7 +469,7 @@ void CModel2Comm::ReadRing()
           SendFrame(dataSize);
         else if (m_buffer0[1] == 0x00)
           AskRelink(dataSize);
-        else
+        else if (m_buffer0[1] == 0x01)
           Rejoin();   // it went round linked boards only
         if (data && RoundsWaiting() <= 1)
         {
@@ -451,12 +507,21 @@ void CModel2Comm::Rejoin()
   m_shared[3] = m_linkCount;
 }
 
+// A machine that was started again wants to be linked. It waits for the end of a
+// game that is played here, which does not go on with it: alone until then
+bool CModel2Comm::MayRelink()
+{
+  if (m_playing)
+    GoAlone();
+  return !m_playing;
+}
+
 // The master: a board of the running ring is not linked, its game started it
 // again (after the test menu, or a link given up). The link frames go round
 // once more; the other games see no change
 void CModel2Comm::AskRelink(int dataSize)
 {
-  if (m_relinking && m_relinkTicks < RELINK_TICKS)
+  if ((m_relinking && m_relinkTicks < RELINK_TICKS) || !MayRelink())
     return;
   InfoLog("Model 2 communication board: a machine was started again, linking it.");
   m_relinking = true;
@@ -464,6 +529,7 @@ void CModel2Comm::AskRelink(int dataSize)
   m_buffer0[0] = 0xff;
   m_buffer0[1] = 0x01;
   m_buffer0[2] = 0x00;
+  m_buffer0[3] = 0x01;
   SendFrame(dataSize);
 }
 
@@ -471,6 +537,20 @@ void CModel2Comm::AskRelink(int dataSize)
 void CModel2Comm::Relink(bool isMaster, bool isSlave, int dataSize)
 {
   uint8_t idx = m_buffer0[0];
+  if (idx == 0xff && !isMaster)
+  {
+    // The master is back. Some games cannot be started without it, and wait for
+    // ever: again from the start
+    if (m_alone && m_gameState.waitsAlone && m_stillTicks > STILL_TICKS)
+    {
+      InfoLog("Model 2 communication board: this machine's game waited for the master, it is started again.");
+      m_stillTicks = 0;
+      m_restart = true;
+    }
+    if (m_restart || !MayRelink())
+      return;
+  }
+  m_buffer0[3] = 0x01;    // for a board that is linked now: the ring was running
   if (idx == 0xff)
   {
     if (isMaster)
