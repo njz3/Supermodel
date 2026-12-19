@@ -228,7 +228,7 @@ touché qu'aux endroits indispensables :
 
 | Fichier | Changement | Pourquoi |
 |:--|:--|:--|
-| `WheelBoard.cpp` | `FB` (gain) ne multiplie plus que le couple, plus la vibration (§2.1) ; **remis sur la vibration le 17 octobre** (§2.13). Ressort `FC` 4 : gain × `18`, 47 % au gain 5, 75 % au gain 8, plein dès 11 (avant : gain × `10` + `0F`, 33 % et 56 %) | Dirt Devils trop faible sur la borne, alors que la vraie borne et le mode m2pac donnaient des vibrations et un ressort très forts. Avec STEERING FORCE à 50 % (`FB BF`), la vibration était divisée par deux. Le ressort de la carte servo est une boucle de position raide, fort aux gains envoyés (5 à 8 dans Dirt Devils, rangée DIP 4), alors qu'un ressort DirectInput croît avec l'angle sur toute la course du volant. Un premier essai (gain × `20`, plein dès 8) a oscillé sur Racecab1 (§3.4) : adouci le 15 octobre (correction C, §4 point 3) |
+| `WheelBoard.cpp` | `FB` (gain) ne multiplie plus que le couple, plus la vibration (§2.1) ; **remis sur la vibration le 17 octobre** (§2.13). Ressort `FC` 4 : gain × `18`, 47 % au gain 5, 75 % au gain 8, plein dès 11 (avant : gain × `10` + `0F`, 33 % et 56 %) | Dirt Devils trop faible sur la borne, alors que la vraie borne et le mode m2pac donnaient des vibrations et un ressort très forts. Avec STEERING FORCE à 50 % (`FB BF`), la vibration était divisée par deux. Le ressort de la carte servo est une boucle de position raide, fort aux gains envoyés (5 à 8 dans Dirt Devils, rangée DIP 4), alors qu'un ressort DirectInput croît avec l'angle sur toute la course du volant. Un premier essai (gain × `20`, plein dès 8) a oscillé sur la borne 1 (§3.4) : adouci le 15 octobre (correction C, §4 point 3) |
 | `WheelBoard.cpp` | **`FD` → frottement** (`FFFriction`) : quartet haut × `20` (1 = 12 %, 5 = 62 %) | Correction C (§3.4, §4 point 3). `FD` est sans doute l'amortissement de la carte servo : 11 à 51 avec les ressorts de Scud et de Sega Rally 2, `00` avec les poussées de Scud et toujours sur Daytona 2. BFF joue le frottement comme une force proportionnelle à la vitesse du volant (`TrqFromFriction`), donc comme un amortisseur. Réglable par `DirectInputFrictionMax` |
 | `DirectInputSystem.cpp/.h` | **Les effets ne sont plus redémarrés à chaque mise à jour** : `DIEP_START` (et `DIEP_DIRECTION`) seulement au premier envoi d'un effet et après un arrêt (« stop all », perte de l'acquisition) ; sinon `DIEP_TYPESPECIFICPARAMS` seul. `dInputEffectPlaying` suit l'état de chaque effet | Correction A (§3.4). Vérifié par vJoy le 15 octobre : campagne 4 (avant), 1514 « start » pour 1514 mises à jour ; maintenant Dirt Devils 131 pour 3782 (une création et un redémarrage après chacun des 34 « stop all »), Sega Rally 2 2 pour 2268. Valeurs justes, même image. Candidat à une PR upstream |
 | `JoystickBoard.cpp` | Vibration sans le gain, comme les volants | Cohérence |
@@ -402,7 +402,7 @@ vrai jeu ; Scud Race est très fidèle.
 - **Scud ne vibre presque jamais** : `37` et `35` en sortie de piste, une dizaine de fois en 11 minutes (capture de
   §3.2). Sa fidélité valide le couple et le ressort, pas la vibration.
 - Depuis §2.8, la vibration ignorait le gain `FB` (en course, `E5` = 80 % avec la NVRAM neuve, `73`). Cette décision
-  venait de l'essai Racecab1 du 15 octobre (§3.4), fait quand chaque mise à jour redémarrait l'effet (correction A,
+  venait de l'essai sur la borne 1 du 15 octobre (§3.4), fait quand chaque mise à jour redémarrait l'effet (correction A,
   corrigée depuis) et avec le PC chargé ; avec une vibration continue, elle était trop forte.
 
 **Changé** : `WheelBoard.cpp`, `UpdateForceFeedback` et `ResendForceFeedback` : la vibration est de nouveau
@@ -456,7 +456,7 @@ sm2-emu (`m2ffb` / `m2ffb_rx` chez lui).
   donc pas au retard en course ; le menu de test (où le jeu interroge la carte) reste à voir à la borne. En mode
   agent, les images défilent bien plus vite que le temps réel : le faux BFF y attend 20 ms après chaque envoi.
 
-**Pour l'essai réel** (session BFF) : une version de BFF avec le sens retour (Racecab1 et Racecab2 ont encore la
+**Pour l'essai réel** (session BFF) : une version de BFF avec le sens retour (les bornes 1 et 2 ont encore la
 0.9.0.198) ; le profil Le Mans 24 en MAME_NET, case Raw cochée, mode `COMP_2B_18261` ; Supermodel avec
 `Outputs = net` et le port 8000 habituel. BFF ne bloque aucun jeu (décision du propriétaire) : ne cocher Raw que pour
 Le Mans en TWIN-NORMAL avec une EPR-18261 (les octets de Scud, Daytona 2 ou Sega Rally 2 ne sont pas ceux d'une
@@ -553,7 +553,7 @@ Le panneau (billboard, vf3 et fvipers2) n'a pas pu être essayé : pas de ROM ic
 
 ### 2.17 Le link : deux bornes lancées à quelques secondes d'écart (2 novembre)
 
-Signalé par la session Image borne (Racecab1 et Racecab2, Sega Rally 2, 5d535cd, carte réseau simulée) : lancées à 1
+Signalé lors d'essais sur deux bornes (Sega Rally 2, 5d535cd, carte réseau simulée) : lancées à 1
 ou 4 s d'écart, les deux bornes ne se liaient jamais (« CHECKING NETWORK NOW » sur la première, écran noir sur la
 seconde) ; à 30 s d'écart, si. Deux défauts ensemble :
 - le serveur réseau écoutait dès le démarrage de Supermodel (`Main.cpp`), avant que la carte réseau enregistre ses
@@ -743,7 +743,7 @@ borne.
   au-dessus de `Supermodel.ini` (Save for all games / Save for <set> alone / Common settings ; un ancien fichier complet
   marche pareil), la section « What the game receives », la navigation à la manette (SDL game controllers ouverts
   seulement menu ouvert), les boutons Add et Default des assignations. Mode agent : `menu page …`, `menu common`.
-- Sets MAME fusionnés (demande d'Image borne pour un seul dossier MameRoms) : la 899dda6 charge déjà le parent par
+- Sets MAME fusionnés (pour un seul dossier MameRoms sur les bornes) : la 899dda6 charge déjà le parent par
   défaut. Ajouté : un clone dont le zip n'existe pas est cherché dans le zip de son parent ; une ROM optionnelle absente
   des zips (EPROM de carte de direction) est lue comme fichier libre à côté, vérifiée par CRC32.
 
@@ -915,7 +915,7 @@ dossier (scud.zip/scudplus, stcc.zip, f355.zip, 18wheelr.zip).
   qu'elle dans `driveboard_program`, sans `choice` ; le menu n'a donc plus « Drive board program ». Un
   `ROM_driveboard_program` resté dans un fichier est ignoré (vérifié : epr-19338a.bin demandé, 20512 lue depuis
   srally2.zip). L'émulation des cartes Naomi (m_naomiServo) reste dans CWheelBoard, sans jeu qui s'en sert.
-- **Essai au volant (Racecab1, 1d5df85)** : ressort à 40 % « beaucoup mieux, on ne sent pratiquement plus les à-coups
+- **Essai au volant (borne 1, 1d5df85)** : ressort à 40 % « beaucoup mieux, on ne sent pratiquement plus les à-coups
   à 3 Hz ». Puis, à la demande du propriétaire : **EcaSpring à 30 %** par défaut, réglé dans la page Game du menu Tab
   pour ECA seulement (« Force feedback », « Centring spring »), enregistré aussitôt dans la section [ eca ] au lâcher du
   curseur (comme les patches) ; il n'est plus dans la page Force Feedback ni dans les Save. **EcaLinearTorque retiré** :
@@ -1057,7 +1057,7 @@ sur la carte servo reste une supposition de BFF, à comparer avec la borne.
 - **Hors piste** : `37 35`.
 - **Fin** : `17 10 17 10…`, puis `C9 C8 C1`.
 
-### 3.4 Essai sur la borne Racecab1 (15 octobre)
+### 3.4 Essai sur la borne 1 (15 octobre)
 
 **Montage** (rapporté par la session BFF) : carte EPR-18261 avec l'EPROM njz3 (mode direct `D1`,
 couple 0-63 dans chaque sens), BFF `055791d` en `COMP_M3_LEMANS`, chaque effet calculé par BFF
@@ -1125,7 +1125,7 @@ Indy 500 y est tombé à 26,3 Hz. Supermodel a donc pu tourner sous 57,5 images 
 2. ~~Valider la file de commandes~~ : **validée le 14 octobre** (§3.2). Sur 3 parties de Scud, aucune
    commande perdue, et les poussées `5x`/`6x` sont toutes justes (116/116, contre 84/96 avant la
    file, quand un `2F` perdu laissait le gain à 4 %).
-3. **Corrections après l'essai Racecab1** (§3.4), demandées par le propriétaire le 15 octobre,
+3. **Corrections après l'essai sur la borne 1** (§3.4), demandées par le propriétaire le 15 octobre,
    **à essayer sur la borne le 16** (`pkg/supermodel-…-ffbac-windows.zip`, PC au repos) :
    - **A. DirectInput, faite** (§2.8) : les effets ne sont démarrés qu'à leur création et après
      un arrêt. Vérifiée par vJoy.
@@ -1232,7 +1232,7 @@ Indy 500 y est tombé à 26,3 Hz. Supermodel a donc pu tourner sous 57,5 images 
   `27`) ; ressort calculé par le Z80, au repos `7F` (servo 1) et `81` (servo 2) ; démarrage
   `CF`..`CC` puis `CB`, `C9` relance, `C8` saute au jeu. Le jeu envoie `03 13` à chaque image (les
   deux ressorts), `75 65` / `70 60` à chaque tir ou coup.
-- **EPR-18261 mesurée sur une vraie carte** (Racecab1, carte moteur 838-11966, 13 octobre 2026,
+- **EPR-18261 mesurée sur une vraie carte** (borne 1, carte moteur 838-11966, 13 octobre 2026,
   par la session BFF) :
   - les DIP se lisent ON = 0, et **l'interrupteur n est le bit 8 − n** : la force ajoutée (bits
     5-7) correspond aux interrupteurs 1-1..1-3 ;

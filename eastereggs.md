@@ -1,6 +1,6 @@
 # Hidden content: Scud Race, Daytona USA 2, Emergency Call Ambulance
 
-Analysis of 16 November 2026 of the parent sets in `Racecab\roms`: `scud` (Scud Race), `daytona2`
+Analysis of 16 November 2026 of the parent sets: `scud` (Scud Race), `daytona2`
 (Daytona USA 2: Battle on the Edge), `eca` (Emergency Call Ambulance). The clones (scudplus, dayto2pe, ecaj…) were
 not studied.
 
@@ -36,7 +36,7 @@ them against the ROM:
 2. I extracted the strings, the 3D object name tables and the menu tables.
 3. I followed the PowerPC code (cross-references, disassembly).
 4. I ran the games in agent mode: forcing state variables in RAM, RAM patches, screenshots.
-   To avoid the "NETWORK BOARD NOT PRESENT" message, I used Racecab1's "single" NVRAMs.
+   To avoid the "NETWORK BOARD NOT PRESENT" message, I used a cabinet's "single" NVRAMs.
 
 At boot, the program is copied to RAM at a fixed address. All addresses below are **RAM** addresses. Adding the
 game's offset gives the position in the CROM image (checked byte by byte at each patch point):
@@ -249,7 +249,7 @@ states.
 
 ## Le Mans 24 (`lemans24`), Dirt Devils (`dirtdvls`), Harley-Davidson (`harley`)
 
-Same method (strings, tables, code, agent mode with Racecab1's "single" NVRAMs). RAM addresses:
+Same method (strings, tables, code, agent mode with a cabinet's "single" NVRAMs). RAM addresses:
 - `lemans24`: code RAM = CROM (0x10000–0xCFFFF), data copied at CROM + 0x26388 (e.g. strings 0xE06A4 → RAM 0x106A2C);
 - `dirtdvls`: RAM = CROM for the code;
 - `harley`: RAM = CROM − 0x480000.

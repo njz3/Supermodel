@@ -19,6 +19,7 @@ carry, the linker writes the name of the .pdb file alone, and no package is made
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -127,6 +128,18 @@ def check_paths(program):
                 sys.exit(f"{program}: {n} paths in {folder} ({encoding}), no package made")
 
 
+def neutral_changes(text):
+    """The change log, from the commit messages, with the private names of this computer's git configuration replaced:
+    git config --local --add release.changesReplace "<regular expression>=><replacement>", in order, in any case."""
+    rules = subprocess.run(["git", "-C", REPO, "config", "--get-all", "release.changesReplace"],
+                           capture_output=True, text=True).stdout.splitlines()
+    print(f"CHANGES.txt: {len(rules)} name replacements (git config release.changesReplace)")
+    for rule in rules:
+        pattern, replacement = rule.split("=>", 1)
+        text = re.sub(pattern, replacement, text, flags=re.I)
+    return text
+
+
 def package(v):
     """Staged as Makefiles/Rules.inc's pkg/stage, zipped as the release workflow names it."""
     pkg = os.path.join(REPO, "pkg")
@@ -157,6 +170,11 @@ def package(v):
                                                 "bash.exe")
     if os.path.exists(bash):
         subprocess.run([bash, "Scripts/changelog.sh", f"pkg/supermodel-{v}/CHANGES.txt"], cwd=REPO, check=True)
+        changes = os.path.join(stage, "CHANGES.txt")
+        with open(changes, encoding="utf-8", errors="surrogateescape", newline="") as f:
+            text = neutral_changes(f.read())
+        with open(changes, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+            f.write(text)
     else:
         print("bash not found: no CHANGES.txt", file=sys.stderr)
     if os.path.exists(zip_path):

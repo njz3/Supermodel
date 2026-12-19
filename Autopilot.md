@@ -274,7 +274,7 @@ ne monte jamais (il part du plan de pleine adhérence).
 | `scud_beginner_record` | Scud Beginner | temps écoulé au dernier tour, 21e |
 | `dirtdvls_canyon_record` | Dirt Devils Canyon | fini, 8e, 229 chocs |
 
-Sur Racecab1 : `ap_replay.py RECORD_DIR ROMS RUNDIR --device --live` avec l'exécutable ReleaseLive, les
+Sur la borne 1 : `ap_replay.py RECORD_DIR ROMS RUNDIR --device --live` avec l'exécutable ReleaseLive, les
 scripts BFF et numpy, le dossier Supermodel de la borne comme RUNDIR, BackForceFeeder lancé, une force
 basse pour commencer (le jeu ne sait pas où sont les mains : les chocs arrivent à pleine puissance).
 
