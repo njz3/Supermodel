@@ -166,8 +166,10 @@ def package(v):
         os.makedirs(os.path.join(stage, folder))
         with open(os.path.join(stage, folder, "DIR.txt"), "w", newline="\n") as f:
             f.write(note + "\n")
-    bash = shutil.which("bash") or os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Git", "bin",
-                                                "bash.exe")
+    # Git for Windows' bash first: the one found in PATH may be WSL's (System32), which cannot run the script
+    bash = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Git", "bin", "bash.exe")
+    if not os.path.exists(bash):
+        bash = shutil.which("bash") or bash
     if os.path.exists(bash):
         subprocess.run([bash, "Scripts/changelog.sh", f"pkg/supermodel-{v}/CHANGES.txt"], cwd=REPO, check=True)
         changes = os.path.join(stage, "CHANGES.txt")
