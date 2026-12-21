@@ -346,10 +346,10 @@ from vJoy), their strength and direction (ForceFeedbackGain,
 ForceFeedbackInvert), what the game asks now (constant force, spring, friction,
 damper, vibration) and the limits per effect of the input system in use.  These
 apply when the menu closes: the effects stop where they played and start again
-as set.  Its 'Drive board' part has PanelSpring; its 'DIP
-switches' part the board's two banks of switches, one by one, for the game
-alone (DriveBoardDIP1, DriveBoardDIP2, from the next start), with what the
-board's program does with them.
+as set.  Its 'Drive board' part, with Daytona USA, Sega Rally and Virtua Racing
+only, has PanelSpring; its 'DIP switches' part the board's two banks of
+switches, one by one, for the game alone (DriveBoardDIP1, DriveBoardDIP2, from
+the next start), with what the board's program does with them.
 
 Its 'Sound' page has the sound and music volumes (SoundVolume, MusicVolume) and
 FlipStereo, applied at once, and, from the next start, the channels, the

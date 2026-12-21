@@ -1918,10 +1918,15 @@ namespace GameMenu
     }
     DrawForceFeedback(config, *s_inputs->GetInputSystem());
 
-    Header("Drive board");
-    SettingSlider(config, "PanelSpring", "Panel spring", 20, 0, 100, "%d %%", ChangeForceFeedback);
-    Wrapped("Daytona USA, Sega Rally and Virtua Racing only: their panels have a light centring spring, which their "
-            "drive boards make up for. In percent of Sega Rally's strongest torque.");
+    // Their panels alone have the spring (the games whose board is CModel2DriveBoard)
+    const std::string &family = s_game.parent.empty() ? s_game.name : s_game.parent;
+    if (family == "daytona" || family == "srallyc" || family == "vr")
+    {
+      Header("Drive board");
+      SettingSlider(config, "PanelSpring", "Panel spring", 20, 0, 100, "%d %%", ChangeForceFeedback);
+      Wrapped("The panel's light centring spring, which the game's drive board makes up for. In percent of Sega Rally's "
+              "strongest torque.");
+    }
     DrawDIPSwitches(config);
     DrawEnhancedForceFeedback(config);
     DrawSrallycEnhanced(config);
