@@ -1286,6 +1286,17 @@ static void SetEffectsStopped(DIJoyInfo &info)
 	memset(info.dInputEffectPlaying, 0, sizeof(info.dInputEffectPlaying));
 }
 
+// Acquiring a joystick exclusively resets its force feedback, and a device may ignore an effect started while it resets
+// (Back Force Feeder, about 15 ms): the effects are held for this long (ms), then those last asked for are started, even
+// if the game sends nothing new (a centring spring is sent once, at power-on, before the joystick is first acquired)
+static const ULONGLONG EFFECTS_HOLD_TIME = 100;
+
+static void HoldEffects(DIJoyInfo &info)
+{
+	SetEffectsStopped(info);
+	info.dInputEffectsResumeAt = GetTickCount64() + EFFECTS_HOLD_TIME;
+}
+
 void CDirectInputSystem::ActivateJoysticks()
 {
 	// Set DirectInput cooperative level of joysticks
@@ -1296,7 +1307,6 @@ void CDirectInputSystem::ActivateJoysticks()
 		{	
 			LPDIRECTINPUTDEVICE8 joystick = m_di8Joysticks[it->dInputNum];
 			joystick->Unacquire();
-			SetEffectsStopped(*it);
 			// DirectInput only plays force feedback effects on a device acquired exclusively, whether the mouse is
 			// grabbed or not. In the foreground only, unless BackgroundInput: then the joystick is read, and its force
 			// feedback played, whichever window has the focus
@@ -1307,6 +1317,7 @@ void CDirectInputSystem::ActivateJoysticks()
 			else
 				joystick->SetCooperativeLevel(m_hwnd, DISCL_NONEXCLUSIVE | DISCL_BACKGROUND);
 			joystick->Acquire();
+			HoldEffects(*it);
 		}
 		joyNum++;
 	}
@@ -1376,10 +1387,10 @@ void CDirectInputSystem::PollJoysticks()
 			LPDIRECTINPUTDEVICE8 joystick = m_di8Joysticks[it->dInputNum];
 			if (FAILED(hr = joystick->Poll()))
 			{
-				SetEffectsStopped(*it);
 				hr = joystick->Acquire();
 				while (hr == DIERR_INPUTLOST)
 					hr = joystick->Acquire();
+				HoldEffects(*it);
 
 				if (hr == DIERR_OTHERAPPHASPRIO || hr == DIERR_INVALIDPARAM || hr == DIERR_NOTINITIALIZED)
 				{
@@ -1390,6 +1401,24 @@ void CDirectInputSystem::PollJoysticks()
 		
 			// Update joystick's DirectInput state
 			joystick->GetDeviceState(sizeof(DIJOYSTATE2), pJoyState);
+
+			if (it->dInputEffectsResumeAt != 0 && GetTickCount64() >= it->dInputEffectsResumeAt)
+				ResumeJoystickEffects(int(it - m_diJoyInfos.begin()));
+		}
+	}
+}
+
+void CDirectInputSystem::ResumeJoystickEffects(int joyNum)
+{
+	DIJoyInfo &info = m_diJoyInfos[joyNum];
+	info.dInputEffectsResumeAt = 0;
+	for (int axisNum = 0; axisNum < NUM_JOY_AXES; axisNum++)
+	{
+		for (int effNum = 0; effNum < NUM_FF_EFFECTS; effNum++)
+		{
+			ForceFeedbackCmd ffCmd = info.dInputEffectCmds[axisNum][effNum];
+			if (ffCmd.force != 0.0f)
+				ProcessForceFeedbackCmd(joyNum, axisNum, ffCmd);
 		}
 	}
 }
@@ -1887,11 +1916,21 @@ bool CDirectInputSystem::ProcessForceFeedbackCmd(int joyNum, int axisNum, ForceF
 		if (ffCmd.id == FFStop)
 		{
 			SetEffectsStopped(*pInfo);
+			for (auto &axisCmds : pInfo->dInputEffectCmds)
+				for (ForceFeedbackCmd &cmd : axisCmds)
+					cmd.force = 0.0f;
 			return SUCCEEDED(hr = joystick->SendForceFeedbackCommand(DISFFC_STOPALL));
 		}
 
-		// Create effect for given axis if has not already been created
+		// Keep the command to start the effect again. Joystick not acquired yet, or only just: PollJoysticks starts it
 		int effNum = (int)ffCmd.id;
+		if (effNum < 0 || effNum >= NUM_FF_EFFECTS)
+			return false;
+		pInfo->dInputEffectCmds[axisNum][effNum] = ffCmd;
+		if (!m_activated || pInfo->dInputEffectsResumeAt != 0)
+			return true;
+
+		// Create effect for given axis if has not already been created
 		LPDIRECTINPUTEFFECT *pEffect = &pInfo->dInputEffects[axisNum][effNum];
 		if ((*pEffect) == NULL)
 		{

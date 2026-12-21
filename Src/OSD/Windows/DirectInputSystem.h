@@ -85,6 +85,8 @@ struct DIJoyInfo
 	bool hasFFeedback;  // Device has force feedback: DirectInput plays it only when acquired exclusively
 	LPDIRECTINPUTEFFECT dInputEffects[NUM_JOY_AXES][NUM_FF_EFFECTS];
 	bool dInputEffectPlaying[NUM_JOY_AXES][NUM_FF_EFFECTS];  // Started, and not stopped since: an update leaves it playing
+	ForceFeedbackCmd dInputEffectCmds[NUM_JOY_AXES][NUM_FF_EFFECTS];  // Last command of each effect, to start it again (force 0: none)
+	ULONGLONG dInputEffectsResumeAt;  // Device acquired (again): effects held until this time (GetTickCount64), 0 when not held
 
 	// XInput details
 	bool isXInput;  // True if joystick is XInput controller
@@ -192,6 +194,8 @@ private:
 	void PollJoysticks();
 
 	void CloseJoysticks();
+
+	void ResumeJoystickEffects(int joyNum);
 
 	HRESULT CreateJoystickEffect(LPDIRECTINPUTDEVICE8 di8Joystick, int axisNum, ForceFeedbackCmd ffCmd, LPDIRECTINPUTEFFECT *di8Effect);
 
