@@ -12731,6 +12731,32 @@
       </region>
     </roms>
   </game>
+  <game name="ridgerac3m" parent="ridgerac">
+    <identity>
+      <title>Ridge Racer</title>
+      <version>World, RRC, Three Monitor Version</version>
+      <manufacturer>Namco</manufacturer>
+      <year>1994</year>
+    </identity>
+    <hardware>
+      <platform>Namco System 22</platform>
+      <inputs>
+        <input type="common" />
+        <input type="vehicle" />
+        <input type="shiftupdown" />
+        <input type="viewchange" />
+      </inputs>
+      <netboard>true</netboard>
+    </hardware>
+    <roms>
+      <region name="maincpu" stride="4" chunk_size="1">
+        <file offset="0" name="rrc_prguu.6d" crc32="0x59E7F8D2" size="0x80000" />
+        <file offset="1" name="rrc_prgum.8d" crc32="0x67838E47" size="0x80000" />
+        <file offset="2" name="rrc_prglm.2d" crc32="0xB6B7E74E" size="0x80000" />
+        <file offset="3" name="rrc_prgll.4d" crc32="0x82AC55CF" size="0x80000" />
+      </region>
+    </roms>
+  </game>
   <game name="ridgera2">
     <identity>
       <title>Ridge Racer 2</title>
@@ -12882,6 +12908,7 @@
         <input type="shiftupdown" />
         <input type="viewchange" />
       </inputs>
+      <netboard>true</netboard>
     </hardware>
     <roms>
       <region name="maincpu" stride="4" chunk_size="1">
@@ -12939,6 +12966,7 @@
         <input type="shiftupdown" />
         <input type="viewchange" />
       </inputs>
+      <netboard>true</netboard>
     </hardware>
     <roms>
       <region name="maincpu" stride="4" chunk_size="1">
@@ -13003,6 +13031,7 @@
         <input type="shiftupdown" />
         <input type="viewchange" />
       </inputs>
+      <netboard>true</netboard>
     </hardware>
     <roms>
       <region name="maincpu" stride="4" chunk_size="1">
@@ -13028,6 +13057,7 @@
         <input type="shiftupdown" />
         <input type="viewchange" />
       </inputs>
+      <netboard>true</netboard>
     </hardware>
     <roms>
       <region name="maincpu" stride="4" chunk_size="1">
@@ -13054,6 +13084,7 @@
         <input type="analog_joystick2" />
         <input type="viewchange" />
       </inputs>
+      <netboard>true</netboard>
     </hardware>
     <roms>
       <region name="maincpu" stride="4" chunk_size="1">
@@ -13120,6 +13151,7 @@
         <input type="shiftupdown" />
         <input type="viewchange" />
       </inputs>
+      <netboard>true</netboard>
     </hardware>
     <roms>
       <region name="maincpu" stride="4" chunk_size="1">
@@ -13190,6 +13222,7 @@
         <input type="shiftupdown" />
         <input type="viewchange" />
       </inputs>
+      <netboard>true</netboard>
     </hardware>
     <roms>
       <region name="maincpu" stride="4" chunk_size="1">
@@ -13215,6 +13248,7 @@
         <input type="shiftupdown" />
         <input type="viewchange" />
       </inputs>
+      <netboard>true</netboard>
     </hardware>
     <roms>
       <region name="maincpu" stride="4" chunk_size="1">
@@ -13240,6 +13274,7 @@
         <input type="vehicle" />
         <input type="viewchange" />
       </inputs>
+      <netboard>true</netboard>
     </hardware>
     <roms>
       <region name="maincpu" stride="4" chunk_size="1">
@@ -13305,6 +13340,7 @@
         <input type="vehicle" />
         <input type="viewchange" />
       </inputs>
+      <netboard>true</netboard>
     </hardware>
     <roms>
       <region name="maincpu" stride="4" chunk_size="1">
@@ -13537,6 +13573,7 @@
         <input type="viewchange" />
         <input type="desert_tank" />
       </inputs>
+      <netboard>true</netboard>
     </hardware>
     <roms>
       <region name="maincpu" stride="4" chunk_size="1">
@@ -13606,6 +13643,7 @@
         <input type="viewchange" />
         <input type="desert_tank" />
       </inputs>
+      <netboard>true</netboard>
     </hardware>
     <roms>
       <region name="maincpu" stride="4" chunk_size="1">
