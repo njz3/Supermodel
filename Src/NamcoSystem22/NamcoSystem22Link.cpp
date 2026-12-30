@@ -75,6 +75,8 @@ namespace NamcoSystem22
   CLink::~CLink()
   {
     m_quit = true;
+    if (m_link)
+      m_link->Cancel();
     if (m_connectThread.joinable())
       m_connectThread.join();
   }

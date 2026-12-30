@@ -101,6 +101,7 @@
 #include "Model3/Model3.h"
 #include "Pro1000/Pro1000.h"
 #include "Network/NetServer.h"
+#include "NetAuto.h"
 #include "Graphics/Pro1000Render2D.h"
 #include "Model1/Model1.h"
 #include "Model2/Model2.h"
@@ -992,11 +993,19 @@ static bool LoadState(IEmulator *Emu, std::string file_path = std::string())
   return true;
 }
 
+// Automatic link: machine k of n keeps its own NVRAM (its test menu's link
+// settings): <game>-link<k>-<n>.nv (a game whose settings give the number
+// of machines), else <game>-link<k>.nv, else <game>.nv the first time. It is
+// saved to the file it came from, <game>.nv's to <game>-link<k>.nv.
+static std::vector<std::string> s_nvramSuffixes;  // most specific first; empty: <game>.nv
+static std::string s_nvramSuffix;                 // the file saved
+static bool s_netAutoRan = false;                 // the net board's settings come from it
+
 static void SaveNVRAM(IEmulator *Emu)
 {
   CBlockFile  NVRAM;
 
-  std::string file_path = Util::Format() << FileSystemPath::GetWritePath(FileSystemPath::NVRAM) << Emu->GetGame().name << ".nv";
+  std::string file_path = Util::Format() << FileSystemPath::GetWritePath(FileSystemPath::NVRAM) << Emu->GetGame().name << s_nvramSuffix << ".nv";
   if (Result::OKAY != NVRAM.Create(file_path, "Supermodel NVRAM State", "Supermodel Version " + SupermodelVersion()))
   {
     ErrorLog("Unable to save NVRAM to '%s'. Make sure directory exists!", file_path.c_str());
@@ -1018,8 +1027,20 @@ static void LoadNVRAM(IEmulator *Emu)
 {
   CBlockFile  NVRAM;
 
-  // Generate file path (with a write directory: its NVRAM, else the one of the usual place)
+  // Generate file path (with a write directory: its NVRAM, else the one of the usual place); a linked cabinet's own
+  // file first (-net-auto: <game>-link<k>-<n>.nv, then <game>-link<k>.nv), saved back where it was found
   std::string file_path = FileSystemPath::GetReadPath(FileSystemPath::NVRAM, Util::Format() << Emu->GetGame().name << ".nv");
+  s_nvramSuffix = s_nvramSuffixes.empty() ? "" : s_nvramSuffixes.back();
+  for (const std::string &suffix : s_nvramSuffixes)
+  {
+    std::string path = FileSystemPath::GetReadPath(FileSystemPath::NVRAM, Util::Format() << Emu->GetGame().name << suffix << ".nv");
+    if (std::ifstream(path).good())
+    {
+      file_path = path;
+      s_nvramSuffix = suffix;
+      break;
+    }
+  }
 
   // Open and check to make sure format is correct
   if (Result::OKAY != NVRAM.Load(file_path))
@@ -1565,13 +1586,20 @@ static bool SaveMenuSettings(const std::string &game, bool forGame)
   // The Sound, Emulation and network pages'
   auto text = [](const char *key) { return std::make_pair(std::string(key), s_runtime_config[key].ValueAs<std::string>()); };
   for (const char *key : { "SoundVolume", "MusicVolume", "MasterVolumeModel1", "MasterVolumeModel2", "MasterVolumeModel3", "MasterVolumeSystem32", "MasterVolumeNamco",
-                           "NbSoundChannels", "PowerPCFrequency", "Transparency", "PortIn", "PortOut" })
+                           "NbSoundChannels", "PowerPCFrequency", "Transparency" })
     values.push_back(number(key));
   for (const char *key : { "FlipStereo", "EmulateSound", "EmulateDSB", "New3DEngine", "QuadRendering", "HighLevelGeometrizer",
-                           "MultiThreaded", "GPUMultiThreaded", "Network", "SimulateNet" })
+                           "MultiThreaded", "GPUMultiThreaded", "SimulateNet", "NetAuto" })
     values.push_back(boolean(key));
-  for (const char *key : { "BalanceLeftRight", "BalanceFrontRear", "AddressOut", "DriveBoardDIP1", "DriveBoardDIP2" })
+  for (const char *key : { "BalanceLeftRight", "BalanceFrontRear", "DriveBoardDIP1", "DriveBoardDIP2" })
     values.push_back(text(key));
+  if (!s_netAutoRan)    // (else they are what the automatic link found, not settings)
+  {
+    values.push_back(boolean("Network"));
+    values.push_back(number("PortIn"));
+    values.push_back(number("PortOut"));
+    values.push_back(text("AddressOut"));
+  }
   values.emplace_back("ForceFeedbackDevice", s_runtime_config["ForceFeedbackDevice"].ValueAsDefault<std::string>(""));
   values.push_back(number("ForceFeedbackGain"));
   values.push_back(boolean("ForceFeedbackInvert"));
@@ -2858,6 +2886,11 @@ Util::Config::Node DefaultConfig()
   // always waits.
   config.Set("NetFrameSync", true, "Network");
   config["NetFrameSync"].GetValue()->GetValueRange()->SetNote("Model 1, Model 2, System 32, System 22 and System 23 only");
+  // Automatic link (NetAuto.h): the machines running the game find each other
+  config.Set("NetAuto", false, "Network");
+  config.Set("NetAutoWait", unsigned(10000), "Network", unsigned(2000), unsigned(120000));
+  config.Set("NetAutoPort", unsigned(50766), "Network");
+  config.Set<std::string>("NetAutoCard", "", "Network", "", "");
 
 #ifdef SUPERMODEL_WIN32
   config.Set<std::string>("Outputs", "none", "Misc", "", "", { "none","win","net" });
@@ -3265,6 +3298,18 @@ static void Help(void)
   puts("                          [Default]");
   puts("  -no-net-frame-sync      Linked machines do not wait for each other (Model 3");
   puts("                          always waits)");
+  puts("  -net-auto               Automatic link: the machines started with the game on\n"
+       "                          the local network find each other (the first started\n"
+       "                          is 1, the others join it during -net-auto-wait; those\n"
+       "                          started later make another ring, one that comes back\n"
+       "                          takes its place again); the\n"
+       "                          NVRAM of machine k of n is <game>-link<k>-<n>.nv,\n"
+       "                          else <game>-link<k>.nv");
+  printf("  -net-auto-wait=<ms>     How long the first machine waits for the others\n"
+         "                          [Default: %u]\n", defaultConfig["NetAutoWait"].ValueAs<unsigned>());
+  printf("  -net-auto-port=<n>      UDP port the machines say they run on [Default: %u]\n", defaultConfig["NetAutoPort"].ValueAs<unsigned>());
+  puts("  -net-auto-card=<a.b.c>  Network card whose address starts so [Default: the\n"
+       "                          card with a gateway]");
   puts("");
   puts("Input Options:");
   puts("  -force-feedback         Enable force feedback (DirectInput, XInput)");
@@ -3464,6 +3509,9 @@ static ParsedCommandLine ParseCommandLine(int argc, char **argv)
     { "-port-in",               "PortIn"                  },
     { "-port-out",              "PortOut"                 },
     { "-address-out",           "AddressOut"              },
+    { "-net-auto-wait",         "NetAutoWait"             },
+    { "-net-auto-port",         "NetAutoPort"             },
+    { "-net-auto-card",         "NetAutoCard"             },
     { "-log-output",            "LogOutput"               },
     { "-log-level",             "LogLevel"                },
     { "-write-dir",             "WriteDirectory"          }   // taken at start-up (ResolveWriteDirectory)
@@ -3515,6 +3563,8 @@ static ParsedCommandLine ParseCommandLine(int argc, char **argv)
     { "-white-flash",         { "NoWhiteFlash",     false } },
     { "-net",                 { "Network",          true } },
     { "-no-net",              { "Network",          false } },
+    { "-net-auto",            { "NetAuto",          true } },
+    { "-no-net-auto",         { "NetAuto",          false } },
     { "-simulate-netboard",   { "SimulateNet",      true } },
     { "-emulate-netboard",    { "SimulateNet",      false } },
     { "-net-frame-sync",      { "NetFrameSync",     true } },
@@ -4031,6 +4081,31 @@ int main(int argc, char **argv)
   aaValue = s_runtime_config["Supersampling"].ValueAs<int>();
   CRTcolors = (CRTcolor)s_runtime_config["CRTcolors"].ValueAs<int>();
 
+  // Automatic link: the other machines found, the ring made of them. Before
+  // the window, so a launcher's screen stays shown while the machines wait.
+  if (rom_specified && game.netboard_present && s_runtime_config["NetAuto"].ValueAs<bool>())
+  {
+    const bool lastFirst = game.platform == Game::PLATFORM_MODEL2;
+    NetAutoResult link = NetAutoFind(game.name, s_runtime_config["PortIn"].ValueAs<unsigned>(), s_runtime_config["NetAutoPort"].ValueAs<unsigned>(),
+      s_runtime_config["NetAutoWait"].ValueAs<unsigned>(), s_runtime_config["NetAutoCard"].ValueAs<std::string>(), lastFirst,
+      [](const std::string &text)
+      {
+        printf("\r%-78s", text.c_str());
+        fflush(stdout);
+        return true;
+      });
+    printf("\n");
+    s_netAutoRan = true;
+    s_runtime_config.Get("Network").SetValue(link.linked);
+    if (link.linked)
+    {
+      s_runtime_config.Get("PortIn").SetValue(link.portIn);
+      s_runtime_config.Get("PortOut").SetValue(link.nextPort);
+      s_runtime_config.Get("AddressOut").SetValue(link.nextAddress);
+      s_nvramSuffixes = { Util::Format() << "-link" << link.number << "-" << link.count, Util::Format() << "-link" << link.number };
+    }
+  }
+
   // Create a window
   xRes = 496;
   yRes = 384;
@@ -4210,10 +4285,15 @@ int main(int argc, char **argv)
   // Fire up Supermodel
   exitCode = Supermodel(game, &rom_set, Emu, Inputs, emuOutputs);
 #endif // SUPERMODEL_DEBUGGER
+  // The other machines of the ring still send to this one: nothing is received any more once the net board, which
+  // knows their messages, is gone
+  if (netServer)
+    netServer->Stop();
   delete Emu;
 
 Exit:
   netServer.reset();
+  NetAutoStop();
   delete Inputs;
   delete Outputs;
   delete s_crosshair;

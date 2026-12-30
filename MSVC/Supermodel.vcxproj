@@ -467,6 +467,7 @@ xcopy /D /Y "$(ProjectDir)..\Assets\*" "$(TargetDir)Assets"</Command>
     <ClCompile Include="..\Src\OSD\SDL\Gui.cpp" />
     <ClCompile Include="..\Src\Version.cpp" />
     <ClCompile Include="..\Src\OSD\SDL\Main.cpp" />
+    <ClCompile Include="..\Src\OSD\SDL\NetAuto.cpp" />
     <ClCompile Include="..\Src\OSD\SDL\NetOutputs.cpp" />
     <ClCompile Include="..\Src\OSD\SDL\SDLInputSystem.cpp" />
     <ClCompile Include="..\Src\OSD\Thread.cpp" />
@@ -750,6 +751,7 @@ xcopy /D /Y "$(ProjectDir)..\Assets\*" "$(TargetDir)Assets"</Command>
     <ClInclude Include="..\Src\OSD\SDL\Crosshair.h" />
     <ClInclude Include="..\Src\OSD\SDL\Gui.h" />
     <ClInclude Include="..\Src\OSD\SDL\Main.h" />
+    <ClInclude Include="..\Src\OSD\SDL\NetAuto.h" />
     <ClInclude Include="..\Src\OSD\SDL\OSDConfig.h" />
     <ClInclude Include="..\Src\OSD\SDL\SDLInputSystem.h" />
     <ClInclude Include="..\Src\OSD\SDL\Types.h" />

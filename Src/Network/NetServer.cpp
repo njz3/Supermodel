@@ -32,6 +32,7 @@
 #include "SDLIncludes.h"
 #include <algorithm>
 #include <chrono>
+#include <condition_variable>
 #include <cstdarg>
 #include <cstdio>
 
@@ -203,14 +204,57 @@ void CNetServer::Accept(void)
     connection->Shutdown();
 }
 
-std::shared_ptr<CTCPConnection> CNetServer::Connect(const std::string &host, uint16_t port)
+// SDL_net can only open a connection and wait for it. A thread of its own does
+// so: if the caller no longer waits, it closes the socket when it gets it
+static TCPsocket OpenSocket(IPaddress address, const std::atomic_bool *cancel)
+{
+  if (!cancel)
+    return SDLNet_TCP_Open(&address);
+
+  struct Attempt
+  {
+    std::mutex mutex;
+    std::condition_variable condition;
+    TCPsocket socket = nullptr;
+    bool done = false;
+    bool abandoned = false;
+  };
+  auto attempt = std::make_shared<Attempt>();
+  std::thread([attempt, address]() mutable
+  {
+    TCPsocket socket = SDLNet_TCP_Open(&address);
+    std::unique_lock<std::mutex> lock(attempt->mutex);
+    if (attempt->abandoned)
+    {
+      if (socket)
+        SDLNet_TCP_Close(socket);
+      return;
+    }
+    attempt->socket = socket;
+    attempt->done = true;
+    attempt->condition.notify_one();
+  }).detach();
+
+  std::unique_lock<std::mutex> lock(attempt->mutex);
+  while (!attempt->condition.wait_for(lock, std::chrono::milliseconds(POLL_MILLISECONDS), [&attempt] { return attempt->done; }))
+  {
+    if (*cancel)
+    {
+      attempt->abandoned = true;
+      return nullptr;
+    }
+  }
+  return attempt->socket;
+}
+
+std::shared_ptr<CTCPConnection> CNetServer::Connect(const std::string &host, uint16_t port, const std::atomic_bool *cancel)
 {
   if (!m_running)
     return nullptr;
   IPaddress address;
   if (SDLNet_ResolveHost(&address, host.c_str(), port) != 0)
     return nullptr;
-  TCPsocket socket = SDLNet_TCP_Open(&address);
+  TCPsocket socket = OpenSocket(address, cancel);
   if (!socket)
     return nullptr;
   std::shared_ptr<CTCPConnection> connection(new CTCPConnection(socket, true, m_helloText));
@@ -332,7 +376,7 @@ CNetServer::CNetServer(uint16_t port, const std::string &helloText)
 {
 }
 
-CNetServer::~CNetServer(void)
+void CNetServer::Stop(void)
 {
   m_running = false;
   if (m_thread.joinable())
@@ -350,7 +394,11 @@ CNetServer::~CNetServer(void)
     m_connections.pop_back();
     RemoveConnection(connection);
   }
+}
 
+CNetServer::~CNetServer(void)
+{
+  Stop();
   if (m_socketSet)
     SDLNet_FreeSocketSet(static_cast<SDLNet_SocketSet>(m_socketSet));
   if (m_listenSocket)

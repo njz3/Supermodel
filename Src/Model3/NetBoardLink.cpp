@@ -111,13 +111,18 @@ bool CNetBoardLink::Connect(void)
     if (m_output && m_output->IsOpen())
       return true;
   }
-  std::shared_ptr<CTCPConnection> output = m_server->Connect(m_address, m_port);
+  std::shared_ptr<CTCPConnection> output = m_server->Connect(m_address, m_port, &m_cancel);
   if (!output)
     return false;
   output->Send(MessageHeader(m_type.joinID, sizeof(MessageHeader)));
   std::lock_guard<std::mutex> lock(m_mutex);
   m_output = output;
   return true;
+}
+
+void CNetBoardLink::Cancel(void)
+{
+  m_cancel = true;
 }
 
 bool CNetBoardLink::Connected(void)

@@ -265,6 +265,7 @@ SRC_FILES = \
 	Src/ROMSet.cpp \
 	Src/OSD/SDL/NetOutputs.cpp \
 	Src/OSD/SDL/TelemetryServer.cpp \
+	Src/OSD/SDL/NetAuto.cpp \
 	Src/Telemetry/Telemetry.cpp \
 	Src/Telemetry/Model1Games.cpp \
 	Src/Telemetry/Model2Games.cpp \

@@ -55,6 +55,7 @@
 #define INCLUDED_NETBOARDLINK_H
 
 #include "Network/NetServer.h"
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -85,6 +86,14 @@ public:
    *    True if the output connection is open.
    */
   bool Connect(void);
+
+  /*
+   * Cancel(void):
+   *
+   * Connect() no longer waits for a machine that does not answer. Call it
+   * before the thread that connects is joined, when the emulator exits.
+   */
+  void Cancel(void);
 
   // True if the input and the output connections are open
   bool Connected(void);
@@ -149,6 +158,8 @@ private:
   const LinkType m_type;
   const std::string m_address;
   const uint16_t m_port;
+
+  std::atomic_bool m_cancel = false;
 
   std::mutex m_mutex;
   std::condition_variable m_condition;

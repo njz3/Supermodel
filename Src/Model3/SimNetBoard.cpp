@@ -61,6 +61,8 @@ CSimNetBoard::CSimNetBoard(const Util::Config::Node& config, std::shared_ptr<CNe
 CSimNetBoard::~CSimNetBoard(void)
 {
 	m_quit = true;
+	if (m_link)
+		m_link->Cancel();
 
 	if (m_connectThread.joinable())
 		m_connectThread.join();

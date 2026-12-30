@@ -2204,7 +2204,10 @@ namespace GameMenu
     SettingCheck(config, "Network", "Network board", false);
     ImGui::SameLine();
     SettingCheck(config, "SimulateNet", "Simulated", true);
-    ImGui::BeginDisabled(!config["Network"].ValueAsDefault<bool>(false));
+    SettingCheck(config, "NetAuto", "Automatic link", false);
+    Wrapped("Automatic link: the machines started with the game on the local network, within a few seconds, find each "
+            "other. The settings below are not used then. Windows only.");
+    ImGui::BeginDisabled(!config["Network"].ValueAsDefault<bool>(false) || config["NetAuto"].ValueAsDefault<bool>(false));
     int in = int(config["PortIn"].ValueAsDefault<unsigned>(1970));
     int out = int(config["PortOut"].ValueAsDefault<unsigned>(1971));
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);

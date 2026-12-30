@@ -104,6 +104,16 @@ public:
   bool Start(void);
 
   /*
+   * Stop(void):
+   *
+   * Closes all connections and stops the server thread: no handler is called
+   * after it returns. The server cannot start again. The destructor does so
+   * too; before it, Stop() lets the owner of the handlers be deleted while
+   * other machines still send.
+   */
+  void Stop(void);
+
+  /*
    * RegisterHandler(id, handler):
    *
    * Registers a handler for messages with an ID. More than one handler can
@@ -123,15 +133,19 @@ public:
   [[nodiscard]] Registration RegisterDisconnectHandler(DisconnectHandler handler);
 
   /*
-   * Connect(host, port):
+   * Connect(host, port, cancel):
    *
    * Opens a connection to a different computer (or to this one). Waits until
    * the connection is open or fails. Start() must be called first.
    *
+   * A computer that does not answer (off, or the port is closed and its
+   * firewall says nothing) makes the system wait for some 20 seconds. If
+   * cancel is given and becomes true, Connect() returns at once.
+   *
    * Returns:
    *    The connection, or nullptr if it cannot open.
    */
-  std::shared_ptr<CTCPConnection> Connect(const std::string &host, uint16_t port);
+  std::shared_ptr<CTCPConnection> Connect(const std::string &host, uint16_t port, const std::atomic_bool *cancel = nullptr);
 
   uint16_t GetPort(void) const
   {

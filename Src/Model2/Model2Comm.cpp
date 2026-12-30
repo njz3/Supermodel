@@ -91,6 +91,8 @@ CModel2Comm::CModel2Comm() :
 CModel2Comm::~CModel2Comm()
 {
   m_quit = true;
+  if (m_link)
+    m_link->Cancel();
   if (m_connectThread.joinable())
     m_connectThread.join();
 }
