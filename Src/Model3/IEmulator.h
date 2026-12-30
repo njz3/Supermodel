@@ -28,6 +28,7 @@
 #ifndef INCLUDED_IEMULATOR_H
 #define INCLUDED_IEMULATOR_H
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -108,6 +109,36 @@ public:
    * Clears all non-volatile memory.
    */
   virtual void ClearNVRAM(void) = 0;
+
+  /*
+   * GetBackupRAM(size):
+   *
+   * The battery-backed memory where the games keep their settings and scores,
+   * as SaveNVRAM() writes it (ScoreSync.h). Must never be used while the
+   * emulator is running (inside RunFrame()).
+   *
+   * Parameters:
+   *    size    Set to its size in bytes (0 if none).
+   *
+   * Returns:
+   *    The memory itself, or nullptr if the system gives none.
+   */
+  virtual uint8_t *GetBackupRAM(size_t *size)
+  {
+    *size = 0;
+    return nullptr;
+  }
+
+  /*
+   * InMainRAM(address, length):
+   *
+   * Whether that whole range of the main CPU's address space is its working
+   * RAM: neither a ROM nor a device, where a read alone can have an effect.
+   */
+  virtual bool InMainRAM(uint32_t address, size_t length) const
+  {
+    return false;
+  }
   
   /*
    * RunFrame(void):

@@ -85,6 +85,7 @@ public:
   void SaveNVRAM(CBlockFile *NVRAM) override;
   void LoadNVRAM(CBlockFile *NVRAM) override;
   void ClearNVRAM(void) override;
+  uint8_t *GetBackupRAM(size_t *size) override { *size = m_ramA.size() * sizeof(uint16_t); return reinterpret_cast<uint8_t *>(m_ramA.data()); }
   void RunFrame(void) override;
   void RenderFrame(void) override;
   void Reset(void) override;

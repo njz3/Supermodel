@@ -126,6 +126,7 @@
 #include "Agent.h"
 #include "GameMenu.h"
 #include "TelemetryServer.h"
+#include "ScoreSync.h"
 
 #include "Supermodel.h"
 #include "SDLIncludes.h"
@@ -622,6 +623,7 @@ namespace Agent
           emulator->RunFrame();
           s_frame = s_running.load();
           Telemetry::Service().OnFrame(s_frame);
+          ScoreSync::Frame(emulator);
           pacer.Wait();
         }
         std::string reply = "ok " + std::to_string(s_frame.load());

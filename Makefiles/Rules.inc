@@ -266,6 +266,7 @@ SRC_FILES = \
 	Src/OSD/SDL/NetOutputs.cpp \
 	Src/OSD/SDL/TelemetryServer.cpp \
 	Src/OSD/SDL/NetAuto.cpp \
+	Src/OSD/SDL/ScoreSync.cpp \
 	Src/Telemetry/Telemetry.cpp \
 	Src/Telemetry/Model1Games.cpp \
 	Src/Telemetry/Model2Games.cpp \

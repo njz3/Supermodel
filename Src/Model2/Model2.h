@@ -114,6 +114,14 @@ public:
   void SaveNVRAM(CBlockFile *NVRAM) override;
   void LoadNVRAM(CBlockFile *NVRAM) override;
   void ClearNVRAM(void) override;
+  uint8_t *GetBackupRAM(size_t *size) override { *size = m_backupRAM.size(); return m_backupRAM.data(); }
+  bool InMainRAM(uint32_t address, size_t length) const override
+  {
+    // The work RAM, and the RAM at 0x200000 (half of it on the original Model 2: see ReadDword())
+    const uint32_t ramSize = m_original ? 0x20000 : 0x40000;
+    return (address >= 0x500000 && address < 0x600000 && length <= 0x600000 - address)
+        || (address >= 0x200000 && address < 0x200000 + ramSize && length <= 0x200000 + ramSize - address);
+  }
   void RunFrame(void) override;
   void RenderFrame(void) override;
   void Reset(void) override;

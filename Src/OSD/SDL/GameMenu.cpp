@@ -2228,6 +2228,26 @@ namespace GameMenu
     NextStart();
   }
 
+  static void DrawScoreSection(Util::Config::Node &config)
+  {
+    Header("Online scores");
+    SettingCheck(config, "ScoreSync", "Keep the scores with a server", false);
+    ImGui::BeginDisabled(!config["ScoreSync"].ValueAsDefault<bool>(false));
+    char server[128], cabinet[64];
+    snprintf(server, sizeof(server), "%s", config["ScoreServer"].ValueAsDefault<std::string>("").c_str());
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    if (ImGui::InputText("Server (address:port)", server, sizeof(server)))
+      config.Set<std::string>("ScoreServer", server);
+    snprintf(cabinet, sizeof(cabinet), "%s", config["ScoreCabinet"].ValueAsDefault<std::string>("").c_str());
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12.0f);
+    if (ImGui::InputText("This machine's name", cabinet, sizeof(cabinet)))
+      config.Set<std::string>("ScoreCabinet", cabinet);
+    ImGui::EndDisabled();
+    Wrapped("Off: nothing is sent, the scores stay in this machine's NVRAM. On: the game's backup RAM (scores and "
+            "settings) is sent to the server, and its best scores are put in the game. Windows only.");
+    NextStart();
+  }
+
   // A binding as the About page shows it: each alternative with its device, "Alt + R", "Joystick 1: Button 3"
   static std::string DescribeBinding(const std::string &mapping)
   {
@@ -2393,7 +2413,7 @@ namespace GameMenu
         case Page::Sound:         DrawSoundPage(config); break;
         case Page::ForceFeedback: DrawForceFeedbackPage(config); break;
         case Page::Emulation:     DrawEmulationPage(config); break;
-        case Page::Outputs:       DrawOutputsPage(config); DrawNetworkSection(config); break;
+        case Page::Outputs:       DrawOutputsPage(config); DrawNetworkSection(config); DrawScoreSection(config); break;
         case Page::About:         DrawAboutPage(); break;
         }
         ImGui::EndChild();

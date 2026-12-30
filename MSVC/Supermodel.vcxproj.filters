@@ -836,6 +836,9 @@
     <ClCompile Include="..\Src\OSD\SDL\NetAuto.cpp">
       <Filter>Source Files\OSD\SDL</Filter>
     </ClCompile>
+    <ClCompile Include="..\Src\OSD\SDL\ScoreSync.cpp">
+      <Filter>Source Files\OSD\SDL</Filter>
+    </ClCompile>
     <ClCompile Include="..\Src\OSD\SDL\TelemetryServer.cpp">
       <Filter>Source Files\OSD\SDL</Filter>
     </ClCompile>
@@ -1613,6 +1616,9 @@
       <Filter>Header Files\OSD\SDL</Filter>
     </ClInclude>
     <ClInclude Include="..\Src\OSD\SDL\NetAuto.h">
+      <Filter>Header Files\OSD\SDL</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Src\OSD\SDL\ScoreSync.h">
       <Filter>Header Files\OSD\SDL</Filter>
     </ClInclude>
     <ClInclude Include="..\Src\OSD\SDL\TelemetryServer.h">

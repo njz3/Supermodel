@@ -98,6 +98,8 @@ public:
   void SaveNVRAM(CBlockFile *NVRAM) override;
   void LoadNVRAM(CBlockFile *NVRAM) override;
   void ClearNVRAM(void) override;
+  uint8_t *GetBackupRAM(size_t *size) override { *size = backupRAM ? 0x20000 : 0; return backupRAM; }
+  bool InMainRAM(uint32_t address, size_t length) const override { return address < 0x800000 && length <= 0x800000 - address; }
   void RunFrame(void) override;
   void RenderFrame(void) override;
   void Reset(void) override;
