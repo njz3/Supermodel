@@ -831,12 +831,12 @@ void CModel2::RunGeometrizer()
 // over the last one, and relies on being done by the geometrizer's next start,
 // at a vblank: it is, when it starts from the vblank. Linked, it starts from
 // the communication board's flip gate, when the other machine's data comes, and
-// on two machines that can be anywhere in the frame. The geometrizer then read
-// a list half written, with the last one's words after it, as commands: one of
-// these filled the table of texture parameters, which the game sends at its
-// start only, and the level of detail was wrong until the next start (textures
-// black or plain). So the last complete list is kept, and used until the new
-// one is complete: the game then sets the read address.
+// without the frame sync (NetFrameSync) that can be anywhere in the frame. The
+// geometrizer then read a list half written, with the last one's words after
+// it, as commands: one of these filled the table of texture parameters, which
+// the game sends at its start only, and the level of detail was wrong until the
+// next start (textures black or plain). So the last complete list is kept, and
+// used until the new one is complete: the game then sets the read address.
 void CModel2::GeoListStart()
 {
   if (m_comm.Networked() && m_geoListCloses && m_geoWriteAddress == m_geoReadAddress)
@@ -3627,8 +3627,7 @@ Result CModel2::Init(const Game &game, const ROMSet &rom_set)
   // (the Network options, as the Model 3 net board), else to itself
   if (m_server && m_game.netboard_present)
     m_comm.Init(m_server, m_config["AddressOut"].ValueAs<std::string>(), (uint16_t) m_config["PortOut"].ValueAs<unsigned>(),
-                // (not NetFrameSync, true by default: this link is made to run without)
-                m_config["Model2CommFrameSync"].ValueAsDefault<bool>(false), m_game.parent.empty() ? m_game.name : m_game.parent);
+                m_config["NetFrameSync"].ValueAsDefault<bool>(true), m_game.parent.empty() ? m_game.name : m_game.parent);
 
   constexpr double OUTPUT_BLACK = 64.0, OUTPUT_WHITE = 255.0;
 

@@ -1801,8 +1801,7 @@ Result CModel1::Init(const Game &game, const ROMSet &rom_set)
   // itself
   if (m_game.netboard_present)
     m_comm.Init(m_server, m_config["AddressOut"].ValueAs<std::string>(), (uint16_t) m_config["PortOut"].ValueAs<unsigned>(),
-                // (not NetFrameSync, true by default: this link is made to run without)
-                m_config["Model1CommFrameSync"].ValueAsDefault<bool>(false), m_game.parent.empty() ? m_game.name : m_game.parent);
+                m_config["NetFrameSync"].ValueAsDefault<bool>(true), m_game.parent.empty() ? m_game.name : m_game.parent);
   m_coproRAM.assign(0x2000, 0);
 
   m_ioBus.board = this;

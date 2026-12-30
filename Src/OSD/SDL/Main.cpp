@@ -2855,10 +2855,9 @@ Util::Config::Node DefaultConfig()
   config.Set("PortOut", unsigned(1971), "Network");
   config.Set<std::string>("AddressOut", "127.0.0.1", "Network", "", "");
   // Linked machines wait for each other at each frame. Model 3's net board
-  // always waits. Model 1's and Model 2's links do not use it: they were made
-  // and tested without (Model1CommFrameSync, Model2CommFrameSync, false)
+  // always waits.
   config.Set("NetFrameSync", true, "Network");
-  config["NetFrameSync"].GetValue()->GetValueRange()->SetNote("System 32, System 22 and System 23 only");
+  config["NetFrameSync"].GetValue()->GetValueRange()->SetNote("Model 1, Model 2, System 32, System 22 and System 23 only");
 
 #ifdef SUPERMODEL_WIN32
   config.Set<std::string>("Outputs", "none", "Misc", "", "", { "none","win","net" });
@@ -3264,8 +3263,8 @@ static void Help(void)
   printf("  -address-out=<addr>     Address of the next machine [Default: %s]\n", defaultConfig["AddressOut"].ValueAs<std::string>().c_str());
   puts("  -net-frame-sync         Linked machines wait for each other at each frame");
   puts("                          [Default]");
-  puts("  -no-net-frame-sync      Linked machines do not wait for each other (both for");
-  puts("                          System 32, 22 and 23; Model 3 always waits)");
+  puts("  -no-net-frame-sync      Linked machines do not wait for each other (Model 3");
+  puts("                          always waits)");
   puts("");
   puts("Input Options:");
   puts("  -force-feedback         Enable force feedback (DirectInput, XInput)");
