@@ -2492,8 +2492,8 @@ All settings are case sensitive.
                     plays itself, 30 Hz rolling, up to 48 Hz and stronger
                     sliding), a drag and squelch in mud (Lakeside's ground
                     too), a hum on grass (23 and 37 Hz), a
-                    judder on tarmac only while the car slides, nothing on
-                    Mountain's dirt slopes; a push and back at each gear
+                    judder on tarmac while the car slides, scrubs its front
+                    tyres or pulls away; a push and back at each gear
                     change; the board's force lightened in the air.  Only in
                     a race (not the attract mode, the menus or after game
                     over).  Worked out once a frame: the force's textures

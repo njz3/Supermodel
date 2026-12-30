@@ -110,8 +110,8 @@ public:
   void SimulateWithoutROM(uint32_t crc);
 
   // Sega Rally Championship's ENHANCED (Model2/SrallycFfb.h), for the next frame's forces: the board's force times
-  // scale, plus add (-1..1); the vibration vibrate (0..1) at vibrateHz when stronger than the board's; off, the board's own
-  void SetExtras(bool on, float add, float scale, float vibrate, float vibrateHz = 0.0f);
+  // scale, plus add (-1..1); the vibration vibrate (0..1) at vibrateHz when stronger than the board's; judder (its sign flipping each frame) added last, room kept for it; off, the board's own
+  void SetExtras(bool on, float add, float scale, float vibrate, float vibrateHz = 0.0f, float judder = 0.0f);
   float BoardForce(void) const { return m_boardForce; }   // the last frame's own force, -1..1
 
 protected:
@@ -166,7 +166,7 @@ private:
   UINT8 m_lastSpring = 0;
 
   bool  m_extrasOn = false;
-  float m_extrasAdd = 0.0f, m_extrasScale = 1.0f, m_extrasVibrate = 0.0f, m_extrasHz = 0.0f, m_boardForce = 0.0f;
+  float m_extrasAdd = 0.0f, m_extrasScale = 1.0f, m_extrasVibrate = 0.0f, m_extrasHz = 0.0f, m_extrasJudder = 0.0f, m_boardForce = 0.0f;
   float m_lastVibrateHz = 0.0f;
 };
 

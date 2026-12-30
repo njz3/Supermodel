@@ -38,7 +38,9 @@
  *   surfaces   from the surfaces under the wheels (0x214208, a bit each):
  *              stones on dirt (knocks, and a gravel buzz the wheel plays,
  *              faster and rougher sliding), a drag and squelch in mud, a hum
- *              on grass, a judder on tarmac only while sliding (0x214254);
+ *              on grass, a judder on tarmac only while sliding (0x214254, the
+ *              tyres' slip, the car's drift angle, the front tyres'
+ *              scrub in a tight turn, or pulling away);
  *              the buzz and the hum as the wheel's vibration, at their own
  *              frequencies (not held to the frame rate)
  *   gears      a push and back at each change (0x2142EC, the gear's ratio)
@@ -67,6 +69,7 @@ public:
   struct Output
   {
     float add = 0.0f;       // added to the board's force (-1..1 its full force)
+    float judder = 0.0f;    // the tarmac's judder, its sign flipping each frame: added last, room kept for it
     float gameScale = 1.0f; // the board's own force times this (0 while a thud plays, light in the air)
     float vibrate = 0.0f;   // the textures' vibration (0..1), played by the wheel
     float vibrateHz = 0.0f; // at this frequency
@@ -77,9 +80,9 @@ public:
   static bool Supports(const Game &game);
 
   void Reset(void);
-  // After the main board's frame: the game's state (read32 a word of its memory), the wheel (0-255), the board's last
-  // force (-1..1)
-  Output Frame(const std::function<uint32_t(uint32_t)> &read32, int wheel, float boardForce, const Settings &s);
+  // After the main board's frame: the game's state (read32 a word of its memory), the wheel and the accelerator (0-255), the
+  // board's last force (-1..1)
+  Output Frame(const std::function<uint32_t(uint32_t)> &read32, int wheel, int gas, float boardForce, const Settings &s);
 
 private:
   float F(const std::function<uint32_t(uint32_t)> &read32, uint32_t addr);
@@ -107,8 +110,9 @@ private:
   float m_spLast[2] = {};
   double m_spT = 0.0, m_speed = 0.0;
   // textures
-  double m_hum = 0.0, m_wob = 0.0, m_jud = 0.0, m_mudSq = 0.0, m_mudSqTo = 0.0, m_mudSqT = 0.0;
+  double m_hum = 0.0, m_wob = 0.0, m_jud = 0.0, m_drift = 0.0, m_scrub = 0.0, m_yaw = 0.0, m_lastHead = 0.0, m_pull = 0.0, m_mudSq = 0.0, m_mudSqTo = 0.0, m_mudSqT = 0.0;
   double m_buzz = 0.0, m_buzzHz = 30.0, m_humHz = 23.0;
+  bool m_pulling = true;
   int m_grit = 0;
   double m_gritV = 0.0;
   int m_lastWheel = -1;

@@ -40,6 +40,9 @@
 namespace
 {
   constexpr double FRAME_MS = 1000.0 / 57.5;   // Model 2's frame
+  constexpr double DRIFT_FROM = 10.0, DRIFT_FULL = 20.0;   // degrees
+  constexpr double SCRUB_FROM = 6.0, SCRUB_FULL = 14.0;   // degrees, the front tyres'
+  constexpr double LOCK = 0.40, AXLE = 1.25;   // the front wheels at full lock (rad), the front axle ahead of the middle (m)
   constexpr uint32_t AIR = 0x214250, SURFACE = 0x214208, SLIDE = 0x214254, WALL = 0x2142C8, IMPACT = 0x2142D0,
                      GEAR = 0x2142EC, COURSE = 0x214354, GAME_STATE = 0x2020AC, SOUND_RING = 0x20B100, SOUND_WRITE = 0x20B184, CARS = 0x500000;
 }
@@ -73,7 +76,7 @@ void CSrallycFfb::Thud(double sign, double amp, double ms)
   m_thudSign = sign, m_thudAmp = amp, m_thudMs = ms, m_thudT0 = m_t;
 }
 
-CSrallycFfb::Output CSrallycFfb::Frame(const std::function<uint32_t(uint32_t)> &read32, int wheel, float boardForce,
+CSrallycFfb::Output CSrallycFfb::Frame(const std::function<uint32_t(uint32_t)> &read32, int wheel, int gas, float boardForce,
                                        const Settings &s)
 {
   Output out;
@@ -87,7 +90,7 @@ CSrallycFfb::Output CSrallycFfb::Frame(const std::function<uint32_t(uint32_t)> &
   {
     m_sndLast = -1, m_gearLast = 0, m_wasAir = false, m_maxAir = 0, m_touching = false, m_airK = 1.0;
     m_speed = m_spT = 0.0, m_wallFrames = 0;   // (the next race starts from a standstill)
-    m_hum = m_wob = m_jud = m_rub = m_shove = m_scrape = m_buzz = 0.0;
+    m_hum = m_wob = m_jud = m_drift = m_scrub = m_yaw = m_pull = m_rub = m_shove = m_scrape = m_buzz = 0.0;
     m_lastWheel = wheel;
     return out;
   }
@@ -208,7 +211,7 @@ CSrallycFfb::Output CSrallycFfb::Frame(const std::function<uint32_t(uint32_t)> &
   }
 
   // Surfaces: a bit each in 0x214208. Grass (6) hums, dirt (2; Lakeside's is mud) is stones, mud (3) drags and
-  // squelches, Mountain's slopes (1) nothing, the rest (tarmac) judders while sliding
+  // squelches, the rest is tarmac and judders while sliding (0 the start's, 1 most of Mountain's road)
   {
     uint32_t surf = read32(SURFACE);
     bool grounded = air < 4;
@@ -222,7 +225,7 @@ CSrallycFfb::Output CSrallycFfb::Frame(const std::function<uint32_t(uint32_t)> &
       if (i == 6) hum = std::max(hum, s.grass / 100.0);
       else if (i == 2 && !lakeside) stones = std::max(stones, s.stones / 100.0), gravel = s.gravel / 100.0;
       else if (i == 3 || i == 2) wob = std::max(wob, s.mud / 100.0);
-      else if (i != 1) jud = std::max(jud, s.judder / 100.0);
+      else jud = std::max(jud, s.judder / 100.0);
     }
     m_hum += (hum * k - m_hum) * 0.3;
     // the wheel's speed (in the PC's axis units a second) for the mud's drag
@@ -235,7 +238,41 @@ CSrallycFfb::Output CSrallycFfb::Frame(const std::function<uint32_t(uint32_t)> &
     m_wob += (wob * (0.5 + 0.5 * k) - m_wob) * 0.16;
     float slf = F(read32, SLIDE);
     double sl = (slf > 0 && slf < 5) ? std::min(slf / 0.2, 1.0) : 0.0;
-    m_jud += (jud * sl * (0.5 + 0.5 * k) - m_jud) * 0.42;
+    // the tarmac's judder: the game's slide (0x214254) is its tyres' slip under power, high pulling away and 0.01 once
+    // the car is well sideways; so the drift's angle too, where the car points (+3C) against where it goes: from
+    // DRIFT_FROM degrees, full at DRIFT_FULL, at any speed the car really moves at. And the front tyres' scrub in a turn
+    // tighter than they can take, the car hardly sideways: the angle they are turned to against the way they go
+    {
+      double dx = pos[0][0] - m_lastPos[0], dz = pos[0][2] - m_lastPos[1], d = std::sqrt(dx * dx + dz * dz);
+      if (d > 0.02 && d < 5)
+      {
+        const double DEG = 180.0 / 3.14159265358979;
+        double h = F(read32, CARS + 0x3C), a = std::atan2(-dx, dz) - h, turn = h - m_lastHead;   // (both + to the left)
+        a = std::atan2(std::sin(a), std::cos(a)), turn = std::atan2(std::sin(turn), std::cos(turn)) * 1000.0 / FRAME_MS;
+        m_lastHead = h;
+        m_yaw += ((std::fabs(turn) < 6.0 ? turn : 0.0) - m_yaw) * 0.3;
+        double steer = wheel >= 0 ? (0x80 - wheel) / 128.0 * LOCK : 0.0;
+        double front = std::fabs(a) < 1.57 ? std::fabs(steer - a - AXLE * m_yaw / std::max(m_speed, 3.0)) * DEG : 0.0;
+        // (from 15 km/h, full from 35: a car creeping at full lock turns without scrubbing; none past 145 km/h or with the
+        // wheel turned little: a fast bend, taken nose in with grip, reads as much)
+        m_scrub = std::clamp((front - SCRUB_FROM) / (SCRUB_FULL - SCRUB_FROM), 0.0, 1.0) * std::clamp((m_speed - 4.2) / 5.5, 0.0, 1.0)
+                * std::clamp((40.0 - m_speed) / 12.0, 0.0, 1.0) * std::clamp((std::fabs(steer) / LOCK - 0.3) / 0.25, 0.0, 1.0);
+        a = std::fabs(a) * DEG;
+        a = std::min(a, 180.0 - a);   // (rolling backwards is no slide)
+        m_drift = std::clamp((a - DRIFT_FROM) / (DRIFT_FULL - DRIFT_FROM), 0.0, 1.0) * std::clamp((m_speed - 1.5) / 2.5, 0.0, 1.0);
+      }
+      else if (m_speed < 1.5 || d >= 5)
+        m_drift = m_scrub = 0.0;
+      // Pulling away from a standstill: the game's slide only comes with the pedal floored in a low gear. From 40 % of
+      // the pedal, full at 80, until 50 km/h or the pedal is let go
+      double pedal = std::clamp((gas / 255.0 - 0.4) / 0.4, 0.0, 1.0);
+      if (m_speed < 0.6)
+        m_pulling = true;
+      else if (m_speed > 14.0 || (pedal <= 0.0 && m_speed > 3.0))
+        m_pulling = false;
+      m_pull = m_pulling && m_speed > 0.3 ? pedal * std::clamp((14.0 - m_speed) / 6.0, 0.0, 1.0) : 0.0;
+    }
+    m_jud += (jud * std::max(sl * (0.5 + 0.5 * k), std::max({ m_drift, 0.8 * m_scrub, 0.8 * m_pull }) * (0.75 + 0.25 * k)) - m_jud) * 0.42;
     // gravel: a buzz the wheel plays itself, none standing, 30 Hz rolling, up to 48 Hz and half as strong again in a full slide, its
     // strength and pitch shaken every frame so it grinds rather than hums
     double buzz = gravel * k * (1.0 + 0.5 * sl) * (0.7 + 0.3 * Random());
@@ -307,7 +344,7 @@ CSrallycFfb::Output CSrallycFfb::Frame(const std::function<uint32_t(uint32_t)> &
       if (x.amp > out.vibrate)
         out.vibrate = float(std::min(x.amp, 1.0)), out.vibrateHz = float(x.hz);
     if (m_jud > 0.001)
-      v += (odd ? 1 : -1) * m_jud;
+      out.judder = float((odd ? -1 : 1) * m_jud);
     if (m_grit == 2)
       v += m_gritV;
     else if (m_grit == 1)
@@ -331,9 +368,9 @@ CSrallycFfb::Output CSrallycFfb::Frame(const std::function<uint32_t(uint32_t)> &
   // SRALLYC_FFB_LOG=1 (environment): the parts every frame of a race, on stderr
   static const bool log = getenv("SRALLYC_FFB_LOG") != nullptr;
   if (log)
-    fprintf(stderr, "srallyc %llu speed %.1f slide %.2f surf %x air %u wall %u push %.3f | add %.3f scale %.2f vib %.2f %.0fHz (hum %.2f buzz %.2f) jud %.2f shove %.2f scrape %.2f\n",
-            (unsigned long long) m_frame, m_speed, (double) F(read32, SLIDE), read32(SURFACE) & 0xFFFF, air, read32(WALL),
+    fprintf(stderr, "srallyc %llu speed %.1f slide %.2f drift %.2f scrub %.2f pull %.2f surf %x air %u wall %u push %.3f | wheel %d board %.2f add %.3f scale %.2f vib %.2f %.0fHz (hum %.2f buzz %.2f) jud %.2f shove %.2f scrape %.2f\n",
+            (unsigned long long) m_frame, m_speed, (double) F(read32, SLIDE), m_drift, m_scrub, m_pull, read32(SURFACE) & 0xFFFF, air, read32(WALL),
             std::sqrt(double(F(read32, CARS + 0x20)) * F(read32, CARS + 0x20) + double(F(read32, CARS + 0x28)) * F(read32, CARS + 0x28)),
-            out.add, out.gameScale, out.vibrate, out.vibrateHz, m_hum, m_buzz, m_jud, m_shove, m_scrape);
+            wheel, boardForce, out.add, out.gameScale, out.vibrate, out.vibrateHz, m_hum, m_buzz, m_jud, m_shove, m_scrape);
   return out;
 }

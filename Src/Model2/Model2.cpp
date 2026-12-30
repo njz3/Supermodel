@@ -2832,8 +2832,9 @@ void CModel2::RunSrallycFfbFrame(void)
   s.gameForce = pct("FFBSrallycGameForce", 100, 200);
   int wheel = m_inputs && m_inputs->steering ? (int) m_inputs->steering->value : -1;
   CSrallycFfb::Output out = m_srallycFfb.Frame([this](uint32_t addr) { return ReadDword(addr, 0xFFFFFFFF); }, wheel,
+                                               m_inputs && m_inputs->accelerator ? (int) m_inputs->accelerator->value : 0,
                                                m_srallycBoard->BoardForce(), s);
-  m_srallycBoard->SetExtras(true, out.add, out.gameScale, out.vibrate, out.vibrateHz);
+  m_srallycBoard->SetExtras(true, out.add, out.gameScale, out.vibrate, out.vibrateHz, out.judder);
 }
 
 void CModel2::RunFrame(void)
