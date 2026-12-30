@@ -80,6 +80,8 @@ public:
     uint16_t playOffset = 0;
     uint8_t  playMask = 0;
     bool     waitsAlone = false;
+    uint8_t  playValue = 0;     // the masked bits' value in a race (0: any but 0)
+    uint16_t carsOffset = 0;    // with playValue: the linked cars in the race, a bit each
   };
 
   // shared memory (01A00000-01A03FFF), cn (01A04000), fg (01A04002)

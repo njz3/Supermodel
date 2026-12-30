@@ -64,6 +64,7 @@ static constexpr unsigned SLAVE_FLIPS = LINK_TIMER;
 // played on a slave without its master: they wait for ever (see Relink())
 static const std::map<std::string, CModel2Comm::GameState> GAME_STATES =
 {
+  { "daytona",  { 0x00, 0x00, 0x1b, 0xff, false, 0x16, 0x2f } },   // the game's state
   { "indy500",  { 0x10, 0x0f, 0x19, 0x01, true } },
   { "manxtt",   { 0x04, 0xff, 0x00, 0x00, true } },
   { "motoraid", { 0x12, 0x0f, 0x00, 0x00, true } },   // the other bits: the cabinet's number
@@ -347,7 +348,16 @@ void CModel2Comm::Tick()
     if (m_lateTicks > 0)
       m_lateTicks--;
 
-    m_playing = (m_shared[0x2000 + m_gameState.playOffset] & m_gameState.playMask) != 0;
+    int play = m_shared[0x2000 + m_gameState.playOffset] & m_gameState.playMask;
+    if (m_gameState.playValue)
+    {
+      // Daytona USA's race with other cars, begun when their machines had left,
+      // stands at its rolling start until they are back: not under way
+      uint8_t cars = m_shared[0x2000 + m_gameState.carsOffset];
+      m_playing = play == m_gameState.playValue && (m_playing || !m_alone || (cars & (cars - 1)) == 0);
+    }
+    else
+      m_playing = play != 0;
     int ownSize = frameOffset > frameStart && frameOffset - frameStart < frameSize ? frameOffset - frameStart : frameSize;
     int changed = 0;
     for (int j = 0; j < ownSize && changed <= STILL_BYTES; j++)
