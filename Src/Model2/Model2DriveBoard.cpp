@@ -351,7 +351,10 @@ void CModel2DriveBoard::SendFrameForces(void)
   float hz = 0.0f;
   if (m_extrasOn)
   {
-    own = std::clamp((int) std::lround((own * m_extrasScale) + m_extrasAdd * 127.0f), -128, 127);
+    // The judder last, the rest kept clear of full force by up to half: at the limit it would be clipped away
+    float room = 127.0f * (1.0f - std::min(std::fabs(m_extrasJudder), 0.5f));
+    float rest = std::clamp(own * m_extrasScale + m_extrasAdd * 127.0f, -room, room);
+    own = std::clamp((int) std::lround(rest + m_extrasJudder * 127.0f), -128, 127);
     int extras = (int) std::lround(m_extrasVibrate * 255.0f);
     if (extras > vibrate)
       vibrate = extras, hz = m_extrasHz;
@@ -363,10 +366,11 @@ void CModel2DriveBoard::SendFrameForces(void)
   SendVibrate((UINT8) vibrate, hz);
 }
 
-void CModel2DriveBoard::SetExtras(bool on, float add, float scale, float vibrate, float vibrateHz)
+void CModel2DriveBoard::SetExtras(bool on, float add, float scale, float vibrate, float vibrateHz, float judder)
 {
   m_extrasOn = on;
   m_extrasAdd = add, m_extrasScale = scale, m_extrasVibrate = std::clamp(vibrate, 0.0f, 1.0f), m_extrasHz = vibrateHz;
+  m_extrasJudder = judder;
 }
 
 UINT8 CModel2DriveBoard::Read8(UINT32 addr)
