@@ -201,8 +201,8 @@ CNetBoardLink::CNetBoardLink(std::shared_ptr<CNetServer> server, const LinkType 
     OnDisconnect(connection);
   });
 
-  // Only now does the server listen: a Join that came before would find no
-  // handler, and its connection would be closed
+  // Only now: the server closes a connection whose Join has no handler yet. If
+  // it cannot listen, emulation continues.
   m_server->Start();
 }
 

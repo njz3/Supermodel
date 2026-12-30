@@ -103,8 +103,7 @@ void CModel1Comm::ConnectProc()
     {
       m_connected = false;
       // Nothing to do while the output connection is open. The next machine
-      // closes it if our join reaches it before its own link exists (its
-      // server starts first): connect again
+      // can close it (someone restarts it): connect again
       m_link->Connect();
       std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
